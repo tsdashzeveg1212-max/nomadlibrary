@@ -86,9 +86,11 @@ export default function Home() {
             <Link to="/library" className="button button-dark">
               Ном үзэх <ArrowRight size={17} />
             </Link>
-            <Link to="/register" className="button button-outline">
-              Бүртгүүлэх
-            </Link>
+            {!user && (
+              <Link to="/register" className="button button-outline">
+                Бүртгүүлэх
+              </Link>
+            )}
           </div>
           <form className="home-search" onSubmit={submitSearch}>
             <Search size={19} aria-hidden="true" />
