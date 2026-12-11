@@ -59,6 +59,35 @@ export default function Layout({ children }) {
     };
   }, [accountOpen]);
 
+  useEffect(() => {
+    if (!menuOpen) return;
+
+    const closeOnOutside = (event) => {
+      if (!event.target.closest(".mobile-menu, .main-nav")) {
+        setMenuOpen(false);
+      }
+    };
+    const closeOnScroll = () => setMenuOpen(false);
+    const closeOnResize = () => {
+      if (window.innerWidth > 650) setMenuOpen(false);
+    };
+    const closeOnEscape = (event) => {
+      if (event.key === "Escape") setMenuOpen(false);
+    };
+
+    document.addEventListener("mousedown", closeOnOutside);
+    window.addEventListener("scroll", closeOnScroll, { passive: true });
+    window.addEventListener("resize", closeOnResize);
+    document.addEventListener("keydown", closeOnEscape);
+
+    return () => {
+      document.removeEventListener("mousedown", closeOnOutside);
+      window.removeEventListener("scroll", closeOnScroll);
+      window.removeEventListener("resize", closeOnResize);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [menuOpen]);
+
   const closeMenus = () => {
     setAccountOpen(false);
     setMenuOpen(false);

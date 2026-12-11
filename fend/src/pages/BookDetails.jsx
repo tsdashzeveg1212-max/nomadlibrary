@@ -524,7 +524,7 @@ export default function BookDetails() {
             {single ? (
               <span>
                 <FileText size={17} />
-                Ганц PDF файл
+                Бие даасан ном
               </span>
             ) : (
               <span>
@@ -561,11 +561,10 @@ export default function BookDetails() {
                   <FileText size={28} />
                 </div>
                 <div className="single-book-info">
-                  <small>PDF НОМ</small>
+                  <small>НОМЫН ХЭСЭГ</small>
                   <b>{book.title}</b>
                   <span>
-                    {singleVolume.pdfOriginalName || "PDF файл"}
-                    {singlePages ? ` · ${singlePages} хуудас` : ""}
+                    {singlePages ? `${singlePages} хуудас` : "Цахим уншлага"}
                   </span>
                 </div>
                 <div className="single-book-price">
@@ -699,10 +698,7 @@ export default function BookDetails() {
                             </span>
                           ) : null}
                         </b>
-                        <small>
-                          {v.volumeNumber}-р боть ·{" "}
-                          {v.pdfOriginalName || "PDF ном"}
-                        </small>
+                        <small>{v.volumeNumber}-р боть</small>
                       </div>
                       <span
                         className={
