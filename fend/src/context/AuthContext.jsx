@@ -5,14 +5,23 @@ const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(() => {
-    try { return JSON.parse(localStorage.getItem("book_user") || "null"); }
-    catch { return null; }
+    try {
+      return JSON.parse(localStorage.getItem("book_user") || "null");
+    } catch {
+      return null;
+    }
   });
-  const [loading, setLoading] = useState(Boolean(localStorage.getItem("book_token")));
+  const [loading, setLoading] = useState(
+    Boolean(localStorage.getItem("book_token")),
+  );
 
   useEffect(() => {
-    if (!localStorage.getItem("book_token")) { setLoading(false); return; }
-    api.get("/auth/me")
+    if (!localStorage.getItem("book_token")) {
+      setLoading(false);
+      return;
+    }
+    api
+      .get("/auth/me")
       .then(({ data }) => setUser(data.data))
       .catch(() => logout())
       .finally(() => setLoading(false));
@@ -32,6 +41,29 @@ export function AuthProvider({ children }) {
     localStorage.setItem("book_user", JSON.stringify(data.user));
     setUser(data.user);
     return data.user;
+  };
+
+  const requestRegistrationCode = async (email) => {
+    const { data } = await api.post("/auth/register/send-code", { email });
+    return data;
+  };
+
+  const verifyRegistrationCode = async (email, code) => {
+    const { data } = await api.post("/auth/register/verify-code", {
+      email,
+      code,
+    });
+    return data.registrationToken;
+  };
+
+  const requestPasswordReset = async (email) => {
+    const { data } = await api.post("/auth/password/forgot", { email });
+    return data;
+  };
+
+  const resetPassword = async (payload) => {
+    const { data } = await api.post("/auth/password/reset", payload);
+    return data;
   };
 
   // Google (Gmail) бүртгэлээр нэвтрэх / бүртгүүлэх
@@ -58,9 +90,25 @@ export function AuthProvider({ children }) {
     });
   };
 
-  return <AuthContext.Provider value={{ user, loading, login, register, loginWithGoogle, logout, updateUser }}>
-    {children}
-  </AuthContext.Provider>;
+  return (
+    <AuthContext.Provider
+      value={{
+        user,
+        loading,
+        login,
+        register,
+        requestRegistrationCode,
+        verifyRegistrationCode,
+        requestPasswordReset,
+        resetPassword,
+        loginWithGoogle,
+        logout,
+        updateUser,
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  );
 }
 
 export const useAuth = () => useContext(AuthContext);

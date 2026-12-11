@@ -3,6 +3,8 @@ const dotenv = require("dotenv");
 const cors = require("cors");
 const path = require("path");
 
+dotenv.config({ path: path.join(__dirname, ".env") });
+
 const connectDB = require("./config/db");
 
 const bookRoutes = require("./routes/bookRoutes");
@@ -17,7 +19,7 @@ const adminRoutes = require("./routes/adminRoutes");
 const annotationRoutes = require("./routes/annotationRoutes");
 const notificationRoutes = require("./routes/notificationRoutes");
 const paymentRoutes = require("./routes/paymentRoutes");
-dotenv.config();
+const storageRoutes = require("./routes/storageRoutes");
 
 const app = express();
 
@@ -71,6 +73,7 @@ app.use("/api/notes", annotationRoutes);
 app.use("/api/notifications", notificationRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/payments", paymentRoutes);
+app.use("/api/storage", storageRoutes);
 // HOME
 app.get("/", (req, res) => {
   res.json({
@@ -97,7 +100,6 @@ app.use((error, req, res, next) => {
   });
 });
 
-
 // START SERVER
 const PORT = process.env.PORT || 5000;
 
@@ -108,6 +110,5 @@ const startServer = async () => {
     console.log(`Server running on port ${PORT}`);
   });
 };
-
 
 startServer();

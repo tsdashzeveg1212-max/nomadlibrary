@@ -3,6 +3,10 @@ const router = express.Router();
 
 const {
   register,
+  sendRegistrationCode,
+  verifyRegistrationCode,
+  sendPasswordResetCode,
+  resetPassword,
   login,
   googleAuth,
   getMe,
@@ -25,6 +29,10 @@ const avatarUpload = (req, res, next) =>
   );
 
 router.post("/register", register);
+router.post("/register/send-code", sendRegistrationCode);
+router.post("/register/verify-code", verifyRegistrationCode);
+router.post("/password/forgot", sendPasswordResetCode);
+router.post("/password/reset", resetPassword);
 router.post("/login", login);
 router.post("/google", googleAuth);
 router.get("/me", protect, getMe);

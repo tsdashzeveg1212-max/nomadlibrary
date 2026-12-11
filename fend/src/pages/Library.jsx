@@ -1,7 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useLocation } from "react-router-dom";
 import {
   Search,
-  SlidersHorizontal,
   BookOpen,
   ChevronLeft,
   ChevronRight,
@@ -15,7 +15,7 @@ import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import { useSavedBooks } from "../saved";
 
-const PAGE_SIZE = 12;
+const PAGE_SIZE = 50;
 
 const SORTS = [
   { value: "newest", label: "Шинээр нэмэгдсэн" },
@@ -31,15 +31,100 @@ const PRICES = [
   { value: "paid", label: "Төлбөртэй" },
 ];
 
+function BookShelf({ category, books, isSaved, onToggleSave }) {
+  const trackRef = useRef(null);
+  const [canScroll, setCanScroll] = useState(false);
+  const [atStart, setAtStart] = useState(true);
+  const [atEnd, setAtEnd] = useState(false);
+
+  useEffect(() => {
+    const track = trackRef.current;
+    if (!track) return;
+
+    const updateScrollState = () => {
+      const maxScroll = track.scrollWidth - track.clientWidth;
+      setCanScroll(maxScroll > 1);
+      setAtStart(track.scrollLeft <= 1);
+      setAtEnd(track.scrollLeft >= maxScroll - 1);
+    };
+
+    updateScrollState();
+    const observer = new ResizeObserver(updateScrollState);
+    observer.observe(track);
+    return () => observer.disconnect();
+  }, [books.length]);
+
+  const scroll = (direction) => {
+    trackRef.current?.scrollBy({
+      left: direction * trackRef.current.clientWidth * 0.8,
+      behavior: "smooth",
+    });
+  };
+
+  return (
+    <section className="book-shelf" aria-label={`${category} номын ангилал`}>
+      <div className="book-shelf-heading">
+        <h2>{category}</h2>
+        {canScroll && (
+          <div className="carousel-controls">
+            <button
+              type="button"
+              className="carousel-arrow"
+              onClick={() => scroll(-1)}
+              disabled={atStart}
+              aria-label={`${category} номыг зүүн тийш гүйлгэх`}
+              title="Өмнөх номууд"
+            >
+              <ChevronLeft size={19} />
+            </button>
+            <button
+              type="button"
+              className="carousel-arrow"
+              onClick={() => scroll(1)}
+              disabled={atEnd}
+              aria-label={`${category} номыг баруун тийш гүйлгэх`}
+              title="Дараагийн номууд"
+            >
+              <ChevronRight size={19} />
+            </button>
+          </div>
+        )}
+      </div>
+      <div
+        className="book-carousel"
+        ref={trackRef}
+        onScroll={() => {
+          const track = trackRef.current;
+          if (!track) return;
+          const maxScroll = track.scrollWidth - track.clientWidth;
+          setAtStart(track.scrollLeft <= 1);
+          setAtEnd(track.scrollLeft >= maxScroll - 1);
+        }}
+      >
+        {books.map((book) => (
+          <BookCard
+            key={book._id}
+            book={book}
+            saved={isSaved(book._id)}
+            onToggleSave={onToggleSave}
+          />
+        ))}
+      </div>
+    </section>
+  );
+}
+
 export default function Library() {
   const { user } = useAuth();
+  const location = useLocation();
   const { notify } = useToast();
   const { isSaved, toggle } = useSavedBooks();
 
   const [books, setBooks] = useState([]);
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(
+    () => new URLSearchParams(location.search).get("search") || "",
+  );
   const [term, setTerm] = useState("");
-  const [category, setCategory] = useState("");
   const [sort, setSort] = useState("newest");
   const [price, setPrice] = useState("all");
   const [page, setPage] = useState(1);
@@ -48,7 +133,6 @@ export default function Library() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [categoryList, setCategoryList] = useState([]);
-  const [usedCategories, setUsedCategories] = useState([]);
 
   useEffect(() => {
     api
@@ -68,7 +152,7 @@ export default function Library() {
   // Шүүлтүүр өөрчлөгдөхөд эхний хуудас руу буцаана
   useEffect(() => {
     setPage(1);
-  }, [term, category, sort, price]);
+  }, [term, sort, price]);
 
   useEffect(() => {
     let alive = true;
@@ -78,7 +162,6 @@ export default function Library() {
       .get("/books", {
         params: {
           search: term || undefined,
-          category: category || undefined,
           sort,
           price,
           page,
@@ -91,9 +174,6 @@ export default function Library() {
         setBooks(rows);
         setTotal(r.data.pagination?.total ?? rows.length);
         setTotalPages(Math.max(1, r.data.pagination?.totalPages || 1));
-        setUsedCategories((prev) => [
-          ...new Set([...prev, ...rows.map((b) => b.category).filter(Boolean)]),
-        ]);
         setError("");
       })
       .catch((e) => {
@@ -106,11 +186,20 @@ export default function Library() {
     return () => {
       alive = false;
     };
-  }, [term, category, sort, price, page]);
+  }, [term, sort, price, page]);
 
-  const categories = [
-    ...new Set([...categoryList, ...usedCategories]),
-  ].filter(Boolean);
+  const booksByCategory = books.reduce((groups, book) => {
+    const categoryName = book.category?.trim() || "Ерөнхий";
+    if (!groups.has(categoryName)) groups.set(categoryName, []);
+    groups.get(categoryName).push(book);
+    return groups;
+  }, new Map());
+  const categoryOrder = [
+    ...categoryList.filter((name) => booksByCategory.has(name)),
+    ...[...booksByCategory.keys()].filter(
+      (name) => !categoryList.includes(name),
+    ),
+  ];
 
   const onToggleSave = async (bookId) => {
     try {
@@ -127,11 +216,7 @@ export default function Library() {
 
   const pageNumbers = [];
   for (let index = 1; index <= totalPages; index += 1) {
-    if (
-      index === 1 ||
-      index === totalPages ||
-      Math.abs(index - page) <= 1
-    ) {
+    if (index === 1 || index === totalPages || Math.abs(index - page) <= 1) {
       pageNumbers.push(index);
     } else if (pageNumbers[pageNumbers.length - 1] !== "…") {
       pageNumbers.push("…");
@@ -155,15 +240,6 @@ export default function Library() {
             placeholder="Номын нэр эсвэл зохиогчоор хайх..."
           />
           {search && <button onClick={() => setSearch("")}>Арилгах</button>}
-        </label>
-        <label className="select-box">
-          <SlidersHorizontal size={17} />
-          <select value={category} onChange={(e) => setCategory(e.target.value)}>
-            <option value="">Бүх ангилал</option>
-            {categories.map((c) => (
-              <option key={c}>{c}</option>
-            ))}
-          </select>
         </label>
         <label className="select-box">
           <Tag size={17} />
@@ -200,12 +276,13 @@ export default function Library() {
         <div className="notice error">{error}</div>
       ) : books.length ? (
         <>
-          <div className="book-grid">
-            {books.map((b) => (
-              <BookCard
-                key={b._id}
-                book={b}
-                saved={isSaved(b._id)}
+          <div className="book-shelves">
+            {categoryOrder.map((categoryName) => (
+              <BookShelf
+                key={categoryName}
+                category={categoryName}
+                books={booksByCategory.get(categoryName)}
+                isSaved={isSaved}
                 onToggleSave={user ? onToggleSave : undefined}
               />
             ))}

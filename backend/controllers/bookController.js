@@ -6,12 +6,23 @@ const ReadingProgress = require("../models/ReadingProgress");
 const Notification = require("../models/Notification");
 const { countUploadedPdf, countPdfUrl } = require("../utils/pdfPages");
 const { announceBook } = require("../utils/notify");
+const {
+  deleteR2Object,
+  isR2ObjectUrl,
+  storeImageUpload,
+  storePdfUpload,
+} = require("../utils/objectStorage");
 const fs = require("fs");
 const path = require("path");
 
 // Файл устгах туслах функц
 const removeFile = (url) => {
   if (!url) return;
+
+  if (isR2ObjectUrl(url)) {
+    deleteR2Object(url).catch(() => {});
+    return;
+  }
 
   const filename = path.basename(url);
   const folder = url.startsWith("/uploads/books/") ? "books" : "covers";
@@ -37,21 +48,29 @@ const removeUpload = (file) => {
 const createFirstVolume = async (book, pdfFile, body = {}) => {
   // PDF-ээс хуудасны тоог автоматаар тоолно
   const totalPages = (await countUploadedPdf(pdfFile)) || 0;
+  const pdfUrl = await storePdfUpload(pdfFile);
 
-  return Volume.create({
-    book: book._id,
-    volumeNumber: 1,
-    title: (body.volumeTitle || "").trim() || book.title,
-    price: Number(body.price) || 0,
-    previewPages:
-      body.previewPages !== undefined && body.previewPages !== ""
-        ? Number(body.previewPages)
-        : 10,
-    totalPages,
-    pdfUrl: `/uploads/books/${pdfFile.filename}`,
-    pdfOriginalName: pdfFile.originalname,
-    pdfSize: pdfFile.size,
-  });
+  try {
+    const volume = await Volume.create({
+      book: book._id,
+      volumeNumber: 1,
+      title: (body.volumeTitle || "").trim() || book.title,
+      price: Number(body.price) || 0,
+      previewPages:
+        body.previewPages !== undefined && body.previewPages !== ""
+          ? Number(body.previewPages)
+          : 10,
+      totalPages,
+      pdfUrl,
+      pdfOriginalName: pdfFile.originalname,
+      pdfSize: pdfFile.size,
+    });
+    if (isR2ObjectUrl(pdfUrl)) fs.promises.unlink(pdfFile.path).catch(() => {});
+    return volume;
+  } catch (error) {
+    if (isR2ObjectUrl(pdfUrl)) await deleteR2Object(pdfUrl).catch(() => {});
+    throw error;
+  }
 };
 
 // Бие даасан номын цорын ганц ботийг номын мэдээлэлтэй синхрончилно
@@ -59,7 +78,7 @@ const syncSingleVolume = async (book, existing, pdfFile, body = {}) => {
   const previewPages =
     body.previewPages !== undefined && body.previewPages !== ""
       ? Number(body.previewPages)
-      : existing?.previewPages ?? 10;
+      : (existing?.previewPages ?? 10);
 
   if (existing) {
     const oldPdf = existing.pdfUrl;
@@ -70,7 +89,7 @@ const syncSingleVolume = async (book, existing, pdfFile, body = {}) => {
     existing.previewPages = previewPages;
 
     if (pdfFile) {
-      existing.pdfUrl = `/uploads/books/${pdfFile.filename}`;
+      existing.pdfUrl = await storePdfUpload(pdfFile);
       existing.pdfOriginalName = pdfFile.originalname;
       existing.pdfSize = pdfFile.size;
       existing.totalPages =
@@ -79,9 +98,19 @@ const syncSingleVolume = async (book, existing, pdfFile, body = {}) => {
       existing.totalPages = await countPdfUrl(existing.pdfUrl);
     }
 
-    await existing.save();
+    try {
+      await existing.save();
+    } catch (error) {
+      if (pdfFile && isR2ObjectUrl(existing.pdfUrl)) {
+        await deleteR2Object(existing.pdfUrl).catch(() => {});
+      }
+      throw error;
+    }
 
     if (pdfFile) {
+      if (isR2ObjectUrl(existing.pdfUrl)) {
+        fs.promises.unlink(pdfFile.path).catch(() => {});
+      }
       removeFile(oldPdf);
     }
 
@@ -121,11 +150,17 @@ exports.createBook = async (req, res) => {
   }
 
   try {
+    const storedImageUrl = cover ? await storeImageUpload(cover) : "";
+
     book = await Book.create({
       ...req.body,
       bookType,
-      image: cover ? `/uploads/covers/${cover.filename}` : "",
+      image: storedImageUrl,
     });
+
+    if (storedImageUrl && isR2ObjectUrl(storedImageUrl)) {
+      fs.promises.unlink(cover.path).catch(() => {});
+    }
 
     const volume = pdfFile
       ? await createFirstVolume(book, pdfFile, req.body)
@@ -413,7 +448,10 @@ exports.updateBook = async (req, res) => {
     book.bookType = nextBookType;
 
     if (cover) {
-      book.image = `/uploads/covers/${cover.filename}`;
+      book.image = await storeImageUpload(cover);
+      if (isR2ObjectUrl(book.image)) {
+        fs.promises.unlink(cover.path).catch(() => {});
+      }
     }
 
     await book.save();

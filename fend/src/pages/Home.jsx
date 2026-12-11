@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   ArrowRight,
   BookOpen,
@@ -15,7 +15,9 @@ import { useAuth } from "../context/AuthContext";
 
 export default function Home() {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [books, setBooks] = useState([]);
+  const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [resume, setResume] = useState(null);
@@ -41,8 +43,9 @@ export default function Home() {
       .get("/reading/my-progress")
       .then((r) => {
         const next =
-          (r.data.data || []).find((item) => !item.isCompleted && item.volume) ||
-          null;
+          (r.data.data || []).find(
+            (item) => !item.isCompleted && item.volume,
+          ) || null;
         setResume(next);
       })
       .catch(() => {});
@@ -52,12 +55,16 @@ export default function Home() {
       .catch(() => {});
   }, [user]);
 
-  const resumeTotal =
-    resume?.totalPages || resume?.volume?.totalPages || 0;
+  const resumeTotal = resume?.totalPages || resume?.volume?.totalPages || 0;
   const resumePercent = resumeTotal
     ? Math.min(100, Math.round((resume.currentPage / resumeTotal) * 100))
     : 0;
   const resumeCover = resume?.volume?.image || resume?.book?.image;
+
+  const submitSearch = (event) => {
+    event.preventDefault();
+    navigate(`/library?search=${encodeURIComponent(search.trim())}`);
+  };
 
   return (
     <div>
@@ -83,6 +90,19 @@ export default function Home() {
               Бүртгүүлэх
             </Link>
           </div>
+          <form className="home-search" onSubmit={submitSearch}>
+            <Search size={19} aria-hidden="true" />
+            <input
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Номын нэр эсвэл зохиолчоор хайх..."
+              aria-label="Номын нэр эсвэл зохиолчоор хайх"
+            />
+            <button type="submit" className="button button-dark">
+              Хайх <ArrowRight size={16} />
+            </button>
+          </form>
           <div className="hero-note">
             <span className="avatar-stack">
               <i>Н</i>
@@ -194,7 +214,10 @@ export default function Home() {
                     <small>өдөр дараалан</small>
                   </div>
                 </div>
-                <div className="week-bars" title="Өдөр тус бүрийн уншсан хуудас">
+                <div
+                  className="week-bars"
+                  title="Өдөр тус бүрийн уншсан хуудас"
+                >
                   {stats.days.map((day) => {
                     const max = Math.max(
                       1,

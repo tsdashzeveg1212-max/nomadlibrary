@@ -4,9 +4,12 @@ const SavedBook = require("../models/SavedBook");
 const ReadingProgress = require("../models/ReadingProgress");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
+const crypto = require("crypto");
+const nodemailer = require("nodemailer");
 const fs = require("fs");
 const path = require("path");
 const { OAuth2Client } = require("google-auth-library");
+const EmailVerification = require("../models/EmailVerification");
 
 // Гадаад хариултад ашиглах хэрэглэгчийн мэдээлэл
 const publicUser = (user) => ({
@@ -38,26 +41,106 @@ const generateToken = (user) => {
   );
 };
 
+const sendEmailVerificationCode = async ({ email, purpose, subject }) => {
+  const host = process.env.MAIL_HOST;
+  const port = Number(process.env.MAIL_PORT || 587);
+  const username = process.env.MAIL_USER;
+  const password = process.env.MAIL_PASS;
+
+  if (!host || !username || !password) return "unconfigured";
+
+  const now = new Date();
+  const previousCode = await EmailVerification.findOne({ email });
+  if (
+    previousCode &&
+    previousCode.expiresAt > now &&
+    now - previousCode.sentAt < 60_000
+  ) {
+    return "cooldown";
+  }
+
+  const code = String(crypto.randomInt(100000, 1000000));
+  const codeHash = crypto
+    .createHmac(
+      "sha256",
+      process.env.EMAIL_OTP_SECRET || process.env.JWT_SECRET,
+    )
+    .update(`${purpose}:${email}:${code}`)
+    .digest("hex");
+  const expiresAt = new Date(now.getTime() + 10 * 60_000);
+
+  await EmailVerification.findOneAndUpdate(
+    { email },
+    { email, purpose, codeHash, expiresAt, sentAt: now, attempts: 0 },
+    { upsert: true, new: true, setDefaultsOnInsert: true },
+  );
+
+  const transporter = nodemailer.createTransport({
+    host,
+    port,
+    secure: process.env.MAIL_SECURE === "true" || port === 465,
+    auth: { user: username, pass: password },
+  });
+
+  try {
+    await transporter.sendMail({
+      from: process.env.MAIL_FROM || username,
+      to: email,
+      subject,
+      text: `Таны баталгаажуулах код: ${code}. Код 10 минутын дараа хүчингүй болно.`,
+      html: `<p>Таны баталгаажуулах код:</p><p style="font-size:28px;font-weight:bold;letter-spacing:6px">${code}</p><p>Код 10 минутын дараа хүчингүй болно.</p>`,
+    });
+  } catch (error) {
+    await EmailVerification.deleteOne({ email, codeHash });
+    throw error;
+  }
+
+  return "sent";
+};
+
 // REGISTER
 exports.register = async (req, res) => {
   try {
-    const { name, email, password } = req.body;
+    const { name, email, password, registrationToken } = req.body;
+    const normalizedEmail = String(email || "")
+      .trim()
+      .toLowerCase();
+    let registration;
 
-    if (!name || !email || !password) {
+    try {
+      registration = jwt.verify(registrationToken, process.env.JWT_SECRET);
+    } catch {
+      return res.status(400).json({
+        success: false,
+        message: "И-мэйлээ эхлээд баталгаажуулна уу",
+      });
+    }
+
+    if (
+      registration.purpose !== "email-registration" ||
+      registration.email !== normalizedEmail
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "И-мэйл баталгаажуулалт хүчингүй байна",
+      });
+    }
+
+    if (!name || !normalizedEmail || !password) {
       return res.status(400).json({
         success: false,
         message: "Бүх талбарыг бөглөнө үү",
       });
     }
 
-    if (password.length < 6) {
+    if (typeof password !== "string" || password.length < 6) {
       return res.status(400).json({
         success: false,
         message: "Нууц үг хамгийн багадаа 6 тэмдэгт байна",
       });
     }
 
-    const existingUser = await User.findOne({ email });
+    const existingUser = await User.findOne({ email: normalizedEmail });
 
     if (existingUser) {
       return res.status(409).json({
@@ -69,8 +152,8 @@ exports.register = async (req, res) => {
     const hashedPassword = await bcrypt.hash(password, 12);
 
     const user = await User.create({
-      name,
-      email,
+      name: String(name).trim(),
+      email: normalizedEmail,
       password: hashedPassword,
     });
 
@@ -90,6 +173,266 @@ exports.register = async (req, res) => {
     res.status(400).json({
       success: false,
       message: error.message,
+    });
+  }
+};
+
+exports.sendRegistrationCode = async (req, res) => {
+  try {
+    const email = String(req.body?.email || "")
+      .trim()
+      .toLowerCase();
+
+    if (!/^\S+@\S+\.\S+$/.test(email)) {
+      return res.status(400).json({
+        success: false,
+        message: "Зөв и-мэйл хаяг оруулна уу",
+      });
+    }
+
+    if (await User.exists({ email })) {
+      return res.status(409).json({
+        success: false,
+        message: "Энэ и-мэйл хаяг бүртгэлтэй байна. Нэвтэрнэ үү.",
+      });
+    }
+
+    const result = await sendEmailVerificationCode({
+      email,
+      purpose: "registration",
+      subject: "Nomad Library и-мэйл баталгаажуулах код",
+    });
+
+    if (result === "unconfigured") {
+      return res.status(503).json({
+        success: false,
+        message: "И-мэйл илгээх тохиргоо сервер дээр хийгдээгүй байна",
+      });
+    }
+    if (result === "cooldown") {
+      return res.status(429).json({
+        success: false,
+        message: "Шинэ код авахын өмнө нэг минут хүлээнэ үү",
+      });
+    }
+
+    return res.json({
+      success: true,
+      message: "Баталгаажуулах 6 оронтой кодыг и-мэйл хаяг руу илгээлээ",
+    });
+  } catch (error) {
+    return res.status(500).json({
+      success: false,
+      message: "Баталгаажуулах код илгээж чадсангүй. Дахин оролдоно уу.",
+    });
+  }
+};
+
+exports.verifyRegistrationCode = async (req, res) => {
+  try {
+    const email = String(req.body?.email || "")
+      .trim()
+      .toLowerCase();
+    const code = String(req.body?.code || "").trim();
+
+    if (!/^\d{6}$/.test(code)) {
+      return res.status(400).json({
+        success: false,
+        message: "6 оронтой баталгаажуулах код оруулна уу",
+      });
+    }
+
+    const verification = await EmailVerification.findOne({
+      email,
+      purpose: "registration",
+    });
+    if (!verification || verification.expiresAt <= new Date()) {
+      return res.status(400).json({
+        success: false,
+        message: "Кодын хугацаа дууссан эсвэл код олдсонгүй. Дахин илгээнэ үү.",
+      });
+    }
+
+    if (verification.attempts >= 5) {
+      return res.status(429).json({
+        success: false,
+        message: "Кодыг олон удаа буруу орууллаа. Шинэ код авна уу.",
+      });
+    }
+
+    verification.attempts += 1;
+    await verification.save();
+
+    const submittedHash = crypto
+      .createHmac(
+        "sha256",
+        process.env.EMAIL_OTP_SECRET || process.env.JWT_SECRET,
+      )
+      .update(`registration:${email}:${code}`)
+      .digest("hex");
+    const matches = crypto.timingSafeEqual(
+      Buffer.from(submittedHash, "hex"),
+      Buffer.from(verification.codeHash, "hex"),
+    );
+
+    if (!matches) {
+      return res.status(400).json({
+        success: false,
+        message: "Баталгаажуулах код буруу байна",
+      });
+    }
+
+    await EmailVerification.deleteOne({ _id: verification._id });
+    const registrationToken = jwt.sign(
+      { email, purpose: "email-registration" },
+      process.env.JWT_SECRET,
+      { expiresIn: "15m" },
+    );
+
+    return res.json({
+      success: true,
+      message: "И-мэйл амжилттай баталгаажлаа",
+      registrationToken,
+    });
+  } catch {
+    return res.status(500).json({
+      success: false,
+      message: "Код баталгаажуулах үед алдаа гарлаа",
+    });
+  }
+};
+
+exports.sendPasswordResetCode = async (req, res) => {
+  try {
+    const email = String(req.body?.email || "")
+      .trim()
+      .toLowerCase();
+
+    if (!/^\S+@\S+\.\S+$/.test(email)) {
+      return res.status(400).json({
+        success: false,
+        message: "Зөв и-мэйл хаяг оруулна уу",
+      });
+    }
+
+    if (
+      !process.env.MAIL_HOST ||
+      !process.env.MAIL_USER ||
+      !process.env.MAIL_PASS
+    ) {
+      return res.status(503).json({
+        success: false,
+        message: "И-мэйл илгээх тохиргоо сервер дээр хийгдээгүй байна",
+      });
+    }
+
+    const user = await User.findOne({ email });
+    if (user) {
+      try {
+        await sendEmailVerificationCode({
+          email,
+          purpose: "password-reset",
+          subject: "Nomad Library нууц үг шинэчлэх код",
+        });
+      } catch {
+        console.error("Password reset email delivery failed");
+      }
+    }
+
+    return res.json({
+      success: true,
+      message:
+        "Хэрэв энэ и-мэйл хаяг бүртгэлтэй бол баталгаажуулах код илгээгдэнэ.",
+    });
+  } catch {
+    return res.status(500).json({
+      success: false,
+      message: "Хүсэлтийг боловсруулах үед алдаа гарлаа",
+    });
+  }
+};
+
+exports.resetPassword = async (req, res) => {
+  try {
+    const email = String(req.body?.email || "")
+      .trim()
+      .toLowerCase();
+    const code = String(req.body?.code || "").trim();
+    const newPassword = req.body?.newPassword;
+
+    if (!/^\d{6}$/.test(code)) {
+      return res.status(400).json({
+        success: false,
+        message: "6 оронтой баталгаажуулах код оруулна уу",
+      });
+    }
+    if (typeof newPassword !== "string" || newPassword.length < 6) {
+      return res.status(400).json({
+        success: false,
+        message: "Шинэ нууц үг хамгийн багадаа 6 тэмдэгт байна",
+      });
+    }
+
+    const verification = await EmailVerification.findOne({
+      email,
+      purpose: "password-reset",
+    });
+    if (!verification || verification.expiresAt <= new Date()) {
+      return res.status(400).json({
+        success: false,
+        message: "Кодын хугацаа дууссан эсвэл код олдсонгүй. Дахин илгээнэ үү.",
+      });
+    }
+    if (verification.attempts >= 5) {
+      return res.status(429).json({
+        success: false,
+        message: "Кодыг олон удаа буруу орууллаа. Шинэ код авна уу.",
+      });
+    }
+
+    verification.attempts += 1;
+    await verification.save();
+
+    const submittedHash = crypto
+      .createHmac(
+        "sha256",
+        process.env.EMAIL_OTP_SECRET || process.env.JWT_SECRET,
+      )
+      .update(`password-reset:${email}:${code}`)
+      .digest("hex");
+    const matches = crypto.timingSafeEqual(
+      Buffer.from(submittedHash, "hex"),
+      Buffer.from(verification.codeHash, "hex"),
+    );
+
+    if (!matches) {
+      return res.status(400).json({
+        success: false,
+        message: "Баталгаажуулах код буруу байна",
+      });
+    }
+
+    const user = await User.findOne({ email }).select("+password");
+    if (!user) {
+      await EmailVerification.deleteOne({ _id: verification._id });
+      return res.status(400).json({
+        success: false,
+        message: "Код хүчингүй байна. Шинээр хүсэлт илгээнэ үү.",
+      });
+    }
+
+    user.password = await bcrypt.hash(newPassword, 12);
+    await user.save();
+    await EmailVerification.deleteOne({ _id: verification._id });
+
+    return res.json({
+      success: true,
+      message: "Нууц үг шинэчлэгдлээ. Шинэ нууц үгээрээ нэвтэрнэ үү.",
+    });
+  } catch {
+    return res.status(500).json({
+      success: false,
+      message: "Нууц үг шинэчлэх үед алдаа гарлаа",
     });
   }
 };
@@ -119,7 +462,8 @@ exports.login = async (req, res) => {
     if (!user.password) {
       return res.status(401).json({
         success: false,
-        message: "Энэ бүртгэл Google-ээр нэвтэрдэг. Google товчоор нэвтэрнэ үү.",
+        message:
+          "Энэ бүртгэл Google-ээр нэвтэрдэг. Google товчоор нэвтэрнэ үү.",
       });
     }
 
@@ -266,9 +610,7 @@ exports.getMe = async (req, res) => {
 // PROFILE + STATISTICS
 exports.getProfile = async (req, res) => {
   try {
-    const user = await User.findById(req.user.id).select(
-      "+password +googleId",
-    );
+    const user = await User.findById(req.user.id).select("+password +googleId");
 
     if (!user) {
       return res.status(404).json({
@@ -338,8 +680,7 @@ exports.updateProfile = async (req, res) => {
     if (user.googleId && email !== user.email) {
       return res.status(400).json({
         success: false,
-        message:
-          "Google-ээр холбогдсон бүртгэлийн имэйлийг өөрчлөх боломжгүй",
+        message: "Google-ээр холбогдсон бүртгэлийн имэйлийг өөрчлөх боломжгүй",
       });
     }
 

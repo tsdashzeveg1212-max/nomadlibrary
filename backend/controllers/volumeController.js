@@ -3,11 +3,22 @@ const Book = require("../models/Book");
 const Notification = require("../models/Notification");
 const { countUploadedPdf, countPdfUrl } = require("../utils/pdfPages");
 const { announceBook, announceVolume } = require("../utils/notify");
+const {
+  deleteR2Object,
+  isR2ObjectUrl,
+  storeImageUpload,
+  storePdfUpload,
+} = require("../utils/objectStorage");
 const fs = require("fs");
 const path = require("path");
 
 const removePdf = (url) => {
   if (!url) return;
+
+  if (isR2ObjectUrl(url)) {
+    deleteR2Object(url).catch(() => {});
+    return;
+  }
 
   const filename = path.basename(url);
   const filePath = path.join(__dirname, "../uploads/books", filename);
@@ -19,6 +30,11 @@ const removePdf = (url) => {
 
 const removeCover = (url) => {
   if (!url) return;
+
+  if (isR2ObjectUrl(url)) {
+    deleteR2Object(url).catch(() => {});
+    return;
+  }
 
   const filename = path.basename(url);
   const filePath = path.join(__dirname, "../uploads/covers", filename);
@@ -35,6 +51,7 @@ const uploadedFile = (req, field) => req.files?.[field]?.[0] || null;
 exports.createVolume = async (req, res) => {
   const pdfFile = uploadedFile(req, "pdf");
   const cover = uploadedFile(req, "image");
+  let storedPdfUrl = "";
 
   try {
     const { book, volumeNumber, title } = req.body;
@@ -73,20 +90,28 @@ exports.createVolume = async (req, res) => {
       });
     }
 
+    const totalPages =
+      (await countUploadedPdf(pdfFile)) || Number(req.body.totalPages || 0);
+    storedPdfUrl = await storePdfUpload(pdfFile);
+
     const volume = await Volume.create({
       book,
       volumeNumber: Number(volumeNumber),
       title,
       price: Number(req.body.price || 0),
       previewPages: Number(req.body.previewPages ?? 10),
-      // PDF-ээс хуудасны тоог автоматаар тоолно
-      totalPages:
-        (await countUploadedPdf(pdfFile)) || Number(req.body.totalPages || 0),
-      pdfUrl: `/uploads/books/${pdfFile.filename}`,
+      totalPages,
+      pdfUrl: storedPdfUrl,
       pdfOriginalName: pdfFile.originalname,
       pdfSize: pdfFile.size,
-      image: cover ? `/uploads/covers/${cover.filename}` : "",
+      image: cover ? await storeImageUpload(cover) : "",
     });
+
+    if (cover && isR2ObjectUrl(volume.image)) {
+      fs.promises.unlink(cover.path).catch(() => {});
+    }
+    if (isR2ObjectUrl(storedPdfUrl))
+      fs.promises.unlink(pdfFile.path).catch(() => {});
 
     // Эхний боть бол "шинэ ном", дараагийнх бол "шинэ боть" мэдэгдэл
     if (volume.isPublished) {
@@ -109,6 +134,9 @@ exports.createVolume = async (req, res) => {
     });
   } catch (error) {
     if (pdfFile) {
+      if (isR2ObjectUrl(storedPdfUrl)) {
+        await deleteR2Object(storedPdfUrl).catch(() => {});
+      }
       removePdf(`/uploads/books/${pdfFile.filename}`);
     }
 
@@ -194,6 +222,7 @@ exports.getVolumeById = async (req, res) => {
 exports.updateVolume = async (req, res) => {
   const pdfFile = uploadedFile(req, "pdf");
   const cover = uploadedFile(req, "image");
+  let storedPdfUrl = "";
 
   try {
     const volume = await Volume.findById(req.params.id);
@@ -238,24 +267,30 @@ exports.updateVolume = async (req, res) => {
     }
 
     if (pdfFile) {
-      volume.pdfUrl = `/uploads/books/${pdfFile.filename}`;
+      const totalPages =
+        (await countUploadedPdf(pdfFile)) || volume.totalPages || 0;
+      storedPdfUrl = await storePdfUpload(pdfFile);
+      volume.pdfUrl = storedPdfUrl;
       volume.pdfOriginalName = pdfFile.originalname;
       volume.pdfSize = pdfFile.size;
-      // Шинэ PDF орсон бол хуудасны тоог дахин тоолно
-      volume.totalPages =
-        (await countUploadedPdf(pdfFile)) || volume.totalPages || 0;
+      volume.totalPages = totalPages;
     } else if (!volume.totalPages) {
       // Хуучин бичлэгт хуудасны тоо байхгүй бол одоогийн PDF-ээс тоолно
       volume.totalPages = await countPdfUrl(volume.pdfUrl);
     }
 
     if (cover) {
-      volume.image = `/uploads/covers/${cover.filename}`;
+      volume.image = await storeImageUpload(cover);
+      if (isR2ObjectUrl(volume.image)) {
+        fs.promises.unlink(cover.path).catch(() => {});
+      }
     }
 
     await volume.save();
 
     if (pdfFile) {
+      if (isR2ObjectUrl(storedPdfUrl))
+        fs.promises.unlink(pdfFile.path).catch(() => {});
       removePdf(oldPdf);
     }
 
@@ -290,6 +325,9 @@ exports.updateVolume = async (req, res) => {
     });
   } catch (error) {
     if (pdfFile) {
+      if (isR2ObjectUrl(storedPdfUrl)) {
+        await deleteR2Object(storedPdfUrl).catch(() => {});
+      }
       removePdf(`/uploads/books/${pdfFile.filename}`);
     }
 

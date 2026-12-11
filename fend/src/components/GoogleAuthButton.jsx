@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
+import { useTheme } from "../context/ThemeContext";
+import { Mail } from "lucide-react";
 import { getError } from "../api";
 
 // Google Cloud Console-оос авсан OAuth 2.0 Web client ID
@@ -30,6 +32,7 @@ const GoogleMark = () => (
 // Google Identity Services ашиглан Gmail-ээр нэвтрэх / бүртгүүлэх товч
 export default function GoogleAuthButton({ onSuccess }) {
   const { loginWithGoogle } = useAuth();
+  const { theme } = useTheme();
   const { notify } = useToast();
   const holderRef = useRef(null);
   const handlerRef = useRef(null);
@@ -80,6 +83,7 @@ export default function GoogleAuthButton({ onSuccess }) {
         client_id: CLIENT_ID,
         auto_select: false,
         cancel_on_tap_outside: true,
+        locale: "mn",
         callback: (response) => handlerRef.current?.(response),
       });
 
@@ -89,12 +93,12 @@ export default function GoogleAuthButton({ onSuccess }) {
         holder.innerHTML = "";
         gsi.renderButton(holder, {
           type: "standard",
-          theme: "outline",
+          theme: theme === "dark" ? "filled_black" : "outline",
           size: "large",
-          shape: "pill",
+          shape: "rectangular",
           text: "continue_with",
           logo_alignment: "center",
-          width: Math.max(240, Math.min(400, holder.clientWidth || 320)),
+          width: Math.max(240, holder.clientWidth || 320),
         });
         setReady(true);
       }
@@ -105,14 +109,18 @@ export default function GoogleAuthButton({ onSuccess }) {
     return () => {
       cancelled = true;
       if (timer) clearTimeout(timer);
+      const holder = holderRef.current;
+      if (holder) holder.innerHTML = "";
     };
-  }, []);
+  }, [theme]);
 
   if (!CLIENT_ID) {
     return (
       <div className="google-auth">
         <div className="auth-divider">
-          <span>эсвэл</span>
+          <span>
+            <Mail size={12} strokeWidth={1.8} /> эсвэл мэйл хаягаар нэвтрэлт
+          </span>
         </div>
         <button
           type="button"
@@ -134,11 +142,15 @@ export default function GoogleAuthButton({ onSuccess }) {
   return (
     <div className="google-auth">
       <div className="auth-divider">
-        <span>эсвэл</span>
+        <span>
+          <Mail size={12} strokeWidth={1.8} /> эсвэл мэйл хаягаар нэвтрэлт
+        </span>
       </div>
       <div className="google-holder" ref={holderRef} />
       {!ready && <p className="google-hint">Google ачаалж байна...</p>}
-      {busy && <p className="google-hint">Google бүртгэлээр нэвтэрч байна...</p>}
+      {busy && (
+        <p className="google-hint">Google бүртгэлээр нэвтэрч байна...</p>
+      )}
     </div>
   );
 }

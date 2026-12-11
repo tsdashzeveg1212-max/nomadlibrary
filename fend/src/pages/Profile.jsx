@@ -70,7 +70,9 @@ export default function Profile() {
   }, []);
 
   const applyUser = (next) => {
-    setProfile((prev) => (prev ? { ...prev, user: { ...prev.user, ...next } } : prev));
+    setProfile((prev) =>
+      prev ? { ...prev, user: { ...prev.user, ...next } } : prev,
+    );
     updateUser(next);
   };
 
@@ -194,7 +196,9 @@ export default function Profile() {
   if (error || !profile) {
     return (
       <div className="container page-section">
-        <div className="notice error">{error || "Профайл ачаалж чадсангүй."}</div>
+        <div className="notice error">
+          {error || "Профайл ачаалж чадсангүй."}
+        </div>
       </div>
     );
   }
@@ -204,9 +208,11 @@ export default function Profile() {
   return (
     <section className="container page-section profile-page">
       <div className="page-intro">
-        <div className="eyebrow">YOUR ACCOUNT</div>
+        <div className="eyebrow">Таны бүртгэл</div>
         <h1>Профайл</h1>
-        <p>Хувийн мэдээлэл, аватар болон уншлагын статистикаа эндээс удирдаарай.</p>
+        <p>
+          Хувийн мэдээлэл, аватар болон уншлагын статистикаа эндээс удирдаарай.
+        </p>
       </div>
 
       <div className="profile-grid">
@@ -250,7 +256,9 @@ export default function Profile() {
               </button>
             )}
           </div>
-          <small className="avatar-hint">JPG, PNG эсвэл WEBP · 5MB хүртэл</small>
+          <small className="avatar-hint">
+            JPG, PNG эсвэл WEBP · 5MB хүртэл
+          </small>
 
           <h2 className="profile-name">{user.name}</h2>
           <p className="profile-email">{user.email}</p>
@@ -259,8 +267,12 @@ export default function Profile() {
             <span className="category-pill">
               {user.role === "admin" ? "Админ" : "Уншигч"}
             </span>
-            {user.hasGoogle && <span className="category-pill pill-google">Google</span>}
-            {user.hasPassword && <span className="category-pill">Нууц үгтэй</span>}
+            {user.hasGoogle && (
+              <span className="category-pill pill-google">Google</span>
+            )}
+            {user.hasPassword && (
+              <span className="category-pill">Нууц үгтэй</span>
+            )}
           </div>
 
           {user.createdAt && (
@@ -341,7 +353,9 @@ export default function Profile() {
                     required
                     value={form.email}
                     disabled={user.hasGoogle}
-                    onChange={(e) => setForm({ ...form, email: e.target.value })}
+                    onChange={(e) =>
+                      setForm({ ...form, email: e.target.value })
+                    }
                     placeholder="name@example.com"
                   />
                 </div>
@@ -379,7 +393,9 @@ export default function Profile() {
                       type="password"
                       value={pw.current}
                       required
-                      onChange={(e) => setPw({ ...pw, current: e.target.value })}
+                      onChange={(e) =>
+                        setPw({ ...pw, current: e.target.value })
+                      }
                       placeholder="Одоогийн нууц үг"
                     />
                   </div>

@@ -5,7 +5,6 @@ import {
   BookOpen,
   Bookmark,
   CheckCircle2,
-  ExternalLink,
   Highlighter,
   Maximize,
   Minimize,
@@ -19,9 +18,10 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { getDocument, GlobalWorkerOptions, TextLayer } from "pdfjs-dist";
+import { getDocument, GlobalWorkerOptions } from "pdfjs-dist";
 import api, { assetUrl, getError } from "../api";
 import { useAuth } from "../context/AuthContext";
+import { useTheme } from "../context/ThemeContext";
 import { useToast } from "../context/ToastContext";
 import { removeFromCart } from "../cart";
 import CheckoutModal from "../components/CheckoutModal";
@@ -33,7 +33,6 @@ GlobalWorkerOptions.workerSrc = new URL(
 ).toString();
 
 const ZOOM_KEY = "reader_zoom";
-const DARK_KEY = "reader_dark";
 const ZOOM_MIN = 0.5;
 const ZOOM_MAX = 3;
 const DAY_KEY = () => {
@@ -51,6 +50,7 @@ const KIND_META = {
 export default function Reader() {
   const { volumeId } = useParams();
   const { user } = useAuth();
+  const { theme, toggleTheme } = useTheme();
   const { notify, confirm } = useToast();
   const location = useLocation();
   const restart = new URLSearchParams(location.search).get("restart") === "1";
@@ -76,9 +76,7 @@ export default function Reader() {
       ? saved
       : 1;
   });
-  const [dark, setDark] = useState(
-    () => localStorage.getItem(DARK_KEY) === "1",
-  );
+  const dark = theme === "dark";
   const [isFullscreen, setIsFullscreen] = useState(false);
 
   // Тэмдэглэл
@@ -86,7 +84,6 @@ export default function Reader() {
   const [annotations, setAnnotations] = useState([]);
   const [noteBusy, setNoteBusy] = useState(false);
   const [draft, setDraft] = useState(null);
-  const [selection, setSelection] = useState(null);
 
   const [resumePage, setResumePage] = useState(0);
   const [progressLoaded, setProgressLoaded] = useState(false);
@@ -94,7 +91,6 @@ export default function Reader() {
   const sectionRef = useRef(null);
   const canvasRef = useRef(null);
   const stageRef = useRef(null);
-  const textLayerRef = useRef(null);
   const renderTaskRef = useRef(null);
   const renderTokenRef = useRef(0);
   const resumedRef = useRef(false);
@@ -107,10 +103,6 @@ export default function Reader() {
   useEffect(() => {
     localStorage.setItem(ZOOM_KEY, String(zoom));
   }, [zoom]);
-
-  useEffect(() => {
-    localStorage.setItem(DARK_KEY, dark ? "1" : "0");
-  }, [dark]);
 
   useEffect(() => {
     api
@@ -148,7 +140,8 @@ export default function Reader() {
   }, [volumeId]);
 
   useEffect(() => {
-    if (!pdfDocument || !access || !progressLoaded || resumedRef.current) return;
+    if (!pdfDocument || !access || !progressLoaded || resumedRef.current)
+      return;
     resumedRef.current = true;
     if (restart || resumePage < 2 || Number(page) !== 1) return;
     // Төлбөр төлөөгүй бол зөвхөн үзлэгийн хуудас хүртэл эхлүүлнэ
@@ -222,11 +215,10 @@ export default function Reader() {
     };
   }, [pdfSource]);
 
-  // Хуудас зурах: fit хэмжээ * zoom, дараа нь сонгож болох текстэн давхарга
+  // PDF-ийн хуудсыг зөвхөн canvas дээр дүрс болгон зурна.
   useEffect(() => {
     const stage = stageRef.current;
     const canvas = canvasRef.current;
-    const layer = textLayerRef.current;
     if (!pdfDocument || !canvas || !stage) return;
 
     let disposed = false;
@@ -275,28 +267,6 @@ export default function Reader() {
         await task.promise;
         if (renderTaskRef.current === task) renderTaskRef.current = null;
         if (disposed || token !== renderTokenRef.current) return;
-
-        if (layer) {
-          layer.replaceChildren();
-          layer.style.setProperty("--total-scale-factor", String(scale));
-          layer.style.width = `${viewport.width}px`;
-          layer.style.height = `${viewport.height}px`;
-
-          const textContent = await pdfPage.getTextContent();
-          if (disposed || token !== renderTokenRef.current) return;
-
-          const inner = document.createElement("div");
-          inner.className = "pdf-text-layer-inner";
-          layer.append(inner);
-
-          const textLayer = new TextLayer({
-            textContentSource: textContent,
-            container: inner,
-            viewport,
-          });
-          await textLayer.render();
-          if (disposed) inner.remove();
-        }
       } catch (e) {
         if (renderTaskRef.current) renderTaskRef.current = null;
         if (disposed || e?.name === "RenderingCancelledException") return;
@@ -379,7 +349,8 @@ export default function Reader() {
 
   const paidAccess = !access?.requiresPayment || access?.purchased;
   const previewPages = access?.previewPages ?? volume?.previewPages ?? 10;
-  const purchaseRequired = access?.requiresPayment && Number(page) > previewPages;
+  const purchaseRequired =
+    access?.requiresPayment && Number(page) > previewPages;
   const effectivePrice = access?.price ?? volume?.price ?? 0;
   const pageLimit = paidAccess
     ? Number(total) > 0
@@ -478,7 +449,6 @@ export default function Reader() {
       });
       await loadAnnotations();
       setDraft(null);
-      setSelection(null);
       notify.success(
         payload.kind === "bookmark"
           ? "Хавчуурга хадгалагдлаа."
@@ -512,53 +482,24 @@ export default function Reader() {
     }
   };
 
-  // Сонгосон текстээс онцлолт/тэмдэглэл үүсгэх
-  const captureSelection = () => {
-    const select = window.getSelection();
-    if (!select || select.isCollapsed) return;
-
-    const text = select.toString().replace(/\s+/g, " ").trim();
-    const layer = textLayerRef.current;
-    if (!text || !layer) return;
-
-    const box = layer.getBoundingClientRect();
-    if (!box.width || !box.height) return;
-
-    const rects = Array.from(select.getRangeAt(0).getClientRects())
-      .filter((rect) => rect.width > 1 && rect.height > 1)
-      .map((rect) => ({
-        x: (rect.left - box.left) / box.width,
-        y: (rect.top - box.top) / box.height,
-        w: rect.width / box.width,
-        h: rect.height / box.height,
-      }))
-      .filter((rect) => rect.x >= -0.01 && rect.y >= -0.01 && rect.y < 1);
-
-    if (!rects.length) return;
-
-    setSelection({
-      quote: text.slice(0, 2000),
-      rects: rects.slice(0, 40),
-      left: Math.min(window.innerWidth - 190, Math.max(12, box.left + rects[0].x * box.width)),
-      top: Math.max(60, box.top + rects[0].y * box.height - 46),
-    });
-  };
-
   // Товчлуурын удирдлага
   useEffect(() => {
     const onKeyDown = (event) => {
       const tag = event.target?.tagName;
       if (
         ["INPUT", "TEXTAREA", "SELECT"].includes(tag) ||
-        event.target?.isContentEditable ||
-        event.metaKey ||
-        event.ctrlKey
+        event.target?.isContentEditable
       ) {
         return;
       }
 
       const key = event.key;
       const lower = key.toLowerCase();
+
+      if ((event.metaKey || event.ctrlKey) && ["c", "p", "s"].includes(lower)) {
+        event.preventDefault();
+        return;
+      }
 
       if (key === "ArrowRight" || key === "PageDown") {
         event.preventDefault();
@@ -575,7 +516,7 @@ export default function Reader() {
       } else if (lower === "f") {
         toggleFullscreen();
       } else if (lower === "d") {
-        setDark((value) => !value);
+        toggleTheme();
       } else if (lower === "b") {
         addBookmark();
       } else if (lower === "n") {
@@ -583,7 +524,6 @@ export default function Reader() {
       } else if (key === "Escape") {
         setPanelOpen(false);
         setDraft(null);
-        setSelection(null);
       }
     };
 
@@ -612,10 +552,7 @@ export default function Reader() {
       className={dark ? "reader-page reader-dark" : "reader-page"}
     >
       <div className="reader-top">
-        <Link
-          to={`/books/${volume.book?._id || ""}`}
-          className="back-link"
-        >
+        <Link to={`/books/${volume.book?._id || ""}`} className="back-link">
           <ArrowLeft size={16} /> Ном руу буцах
         </Link>
         <div className="reader-title">
@@ -652,7 +589,7 @@ export default function Reader() {
           <button
             type="button"
             className={dark ? "icon-button active" : "icon-button"}
-            onClick={() => setDark((value) => !value)}
+            onClick={toggleTheme}
             title="Харанхуй горим (D)"
           >
             {dark ? <Sun size={17} /> : <Moon size={17} />}
@@ -673,34 +610,29 @@ export default function Reader() {
           >
             <PanelRight size={17} />
           </button>
-          {pdfSource && (
-            <a
-              href={pdfSource}
-              target="_blank"
-              rel="noreferrer"
-              className="icon-button"
-              title="Шинэ цонхонд нээх"
-            >
-              <ExternalLink size={18} />
-            </a>
-          )}
         </div>
       </div>
 
       <div className="reader-body">
-        <div className="pdf-stage reader-canvas" ref={stageRef}>
+        <div
+          className="pdf-stage reader-canvas"
+          ref={stageRef}
+          onContextMenu={(event) => event.preventDefault()}
+          onCopy={(event) => event.preventDefault()}
+        >
           {pdfLoading && (
             <div className="pdf-reader-status">Ном ачаалж байна...</div>
           )}
           {pdfError && (
             <div className="pdf-reader-status pdf-reader-error">{pdfError}</div>
           )}
-          <div className={pdfLoading ? "pdf-page-shell loading" : "pdf-page-shell"}>
-            <canvas ref={canvasRef} className="pdf-page-canvas" />
-            <div
-              ref={textLayerRef}
-              className="pdf-text-layer"
-              onMouseUp={captureSelection}
+          <div
+            className={pdfLoading ? "pdf-page-shell loading" : "pdf-page-shell"}
+          >
+            <canvas
+              ref={canvasRef}
+              className="pdf-page-canvas"
+              aria-label={`${page}-р хуудас`}
             />
             <div className="pdf-highlights">
               {highlightRects.map((annotation) =>
@@ -781,6 +713,24 @@ export default function Reader() {
               <Bookmark size={15} /> {page}-р хуудсанд хавчуурга
             </button>
 
+            <button
+              type="button"
+              className="button button-outline button-small reader-panel-add"
+              onClick={() =>
+                setDraft({
+                  kind: "note",
+                  page: Number(page),
+                  quote: "",
+                  rects: [],
+                  note: "",
+                  color: "yellow",
+                })
+              }
+              disabled={noteBusy}
+            >
+              <NotebookPen size={15} /> Энэ хуудсанд тэмдэглэл
+            </button>
+
             {draft && (
               <div className="reader-draft">
                 <div className="reader-draft-head">
@@ -797,7 +747,9 @@ export default function Reader() {
                   </button>
                 </div>
                 {draft.quote && (
-                  <blockquote className="reader-quote">{draft.quote}</blockquote>
+                  <blockquote className="reader-quote">
+                    {draft.quote}
+                  </blockquote>
                 )}
                 <textarea
                   className="reader-draft-text"
@@ -828,6 +780,11 @@ export default function Reader() {
                     />
                   ))}
                 </div>
+                <div className="reader-watermark" aria-hidden="true">
+                  <span>{user?.email || "Nomad Library"}</span>
+                  <span>{user?.email || "Nomad Library"}</span>
+                  <span>{user?.email || "Nomad Library"}</span>
+                </div>
                 <button
                   type="button"
                   className="button button-dark button-small full-button"
@@ -850,8 +807,8 @@ export default function Reader() {
             <div className="reader-panel-list">
               {pageAnnotations.length === 0 && annotations.length === 0 ? (
                 <p className="reader-panel-empty">
-                  Одоогоор тэмдэглэл алга. PDF дээр текст сонгоод онцлох эсвэл
-                  хавчуурга хийж болно.
+                  Одоогоор тэмдэглэл алга. Хуудас бүрт тэмдэглэл эсвэл хавчуурга
+                  нэмээрэй.
                 </p>
               ) : null}
               {annotations.map((annotation) => {
@@ -875,7 +832,9 @@ export default function Reader() {
                       {annotation.page}
                     </button>
                     <div className="reader-note-body">
-                      <span className={`reader-note-kind kind-${annotation.kind}`}>
+                      <span
+                        className={`reader-note-kind kind-${annotation.kind}`}
+                      >
                         <Icon size={13} /> {meta.label}
                       </span>
                       {annotation.quote && (
@@ -901,48 +860,6 @@ export default function Reader() {
         )}
       </div>
 
-      {selection && (
-        <div
-          className="selection-tools"
-          style={{ left: selection.left, top: selection.top }}
-        >
-          <button
-            type="button"
-            onClick={() => {
-              setDraft({
-                kind: "highlight",
-                page: Number(page),
-                quote: selection.quote,
-                rects: selection.rects,
-                note: "",
-                color: "yellow",
-              });
-              setSelection(null);
-              setPanelOpen(true);
-            }}
-          >
-            <Highlighter size={14} /> Онцлох
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setDraft({
-                kind: "note",
-                page: Number(page),
-                quote: selection.quote,
-                rects: selection.rects,
-                note: "",
-                color: "yellow",
-              });
-              setSelection(null);
-              setPanelOpen(true);
-            }}
-          >
-            <NotebookPen size={14} /> Тэмдэглэл
-          </button>
-        </div>
-      )}
-
       <CheckoutModal
         open={showPayment}
         eyebrow="UNLOCK BOOK"
@@ -966,9 +883,7 @@ export default function Reader() {
       <div className="progress-panel">
         <div>
           <b>Уншсан явцаа хадгалах</b>
-          <p>
-            {user?.name ? `${user.name}, ` : ""}уншсан хуудсаа оруулаарай.
-          </p>
+          <p>{user?.name ? `${user.name}, ` : ""}уншсан хуудсаа оруулаарай.</p>
         </div>
         <div className="progress-fields">
           <label>

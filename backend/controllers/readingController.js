@@ -8,6 +8,12 @@ const ReadingLog = require("../models/ReadingLog");
 const Volume = require("../models/Volume");
 const User = require("../models/User");
 const { effectiveVolumePrice, hasVolumeAccess } = require("../utils/access");
+const {
+  getR2ObjectBuffer,
+  getR2ObjectInfo,
+  getR2ObjectStream,
+  isR2ObjectUrl,
+} = require("../utils/objectStorage");
 
 // SAVE READING PROGRESS
 exports.saveProgress = async (req, res) => {
@@ -208,22 +214,33 @@ const resolveUploadFile = (url) => {
 
 // Ботийн бодит үнэ ба эрхийг utils/access.js-ээс авна
 
-const streamPdfFile = (req, res, filePath, { filename, download = false } = {}) => {
+const streamPdfFile = (
+  req,
+  res,
+  filePath,
+  { filename, download = false } = {},
+) => {
   let stats;
 
   try {
     stats = fs.statSync(filePath);
   } catch {
-    return res.status(404).json({ success: false, message: "PDF файл олдсонгүй" });
+    return res
+      .status(404)
+      .json({ success: false, message: "PDF файл олдсонгүй" });
   }
 
   if (!stats.isFile()) {
-    return res.status(404).json({ success: false, message: "PDF файл олдсонгүй" });
+    return res
+      .status(404)
+      .json({ success: false, message: "PDF файл олдсонгүй" });
   }
 
   const totalSize = stats.size;
   const safeName = String(filename || "volume.pdf");
-  const asciiName = safeName.replace(/[^\x20-\x7E]/g, "_").replace(/["\\]/g, "_");
+  const asciiName = safeName
+    .replace(/[^\x20-\x7E]/g, "_")
+    .replace(/["\\]/g, "_");
 
   res.setHeader("Content-Type", "application/pdf");
   res.setHeader("X-Content-Type-Options", "nosniff");
@@ -278,8 +295,75 @@ const streamPdfFile = (req, res, filePath, { filename, download = false } = {}) 
   return fs.createReadStream(filePath, { start, end }).pipe(res);
 };
 
+const streamR2PdfFile = async (
+  req,
+  res,
+  objectUrl,
+  { filename, download = false } = {},
+) => {
+  const info = await getR2ObjectInfo(objectUrl);
+  if (!info || !Number.isFinite(Number(info.size))) {
+    return res
+      .status(404)
+      .json({ success: false, message: "PDF файл олдсонгүй" });
+  }
+
+  const totalSize = Number(info.size);
+  const safeName = String(filename || "volume.pdf");
+  const asciiName = safeName
+    .replace(/[^\x20-\x7E]/g, "_")
+    .replace(/["\\]/g, "_");
+  res.setHeader("Content-Type", "application/pdf");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Accept-Ranges", "bytes");
+  res.setHeader("Cache-Control", "private, no-store");
+  res.setHeader(
+    "Content-Disposition",
+    `${download ? "attachment" : "inline"}; filename="${asciiName}"; filename*=UTF-8''${encodeURIComponent(safeName)}`,
+  );
+
+  const range = req.headers.range;
+  if (!range) {
+    const object = await getR2ObjectStream(info);
+    res.setHeader("Content-Length", totalSize);
+    return object.Body.pipe(res);
+  }
+
+  const match = /^bytes=(\d*)-(\d*)$/.exec(String(range).trim());
+  if (!match) {
+    res.setHeader("Content-Range", `bytes */${totalSize}`);
+    return res.status(416).end();
+  }
+
+  let start;
+  let end;
+  if (!match[1] && match[2]) {
+    start = Math.max(0, totalSize - Number(match[2]));
+    end = totalSize - 1;
+  } else {
+    start = Number(match[1] || 0);
+    end = match[2] ? Math.min(Number(match[2]), totalSize - 1) : totalSize - 1;
+  }
+  if (
+    !Number.isFinite(start) ||
+    !Number.isFinite(end) ||
+    start < 0 ||
+    start > end ||
+    start >= totalSize
+  ) {
+    res.setHeader("Content-Range", `bytes */${totalSize}`);
+    return res.status(416).end();
+  }
+
+  const object = await getR2ObjectStream(info, `bytes=${start}-${end}`);
+  res.status(206);
+  res.setHeader("Content-Range", `bytes ${start}-${end}/${totalSize}`);
+  res.setHeader("Content-Length", end - start + 1);
+  return object.Body.pipe(res);
+};
+
 // Эхний N хуудсыг агуулсан таслагдсан PDF бэлтгэж, кэшэлнэ
-const buildPreviewFile = async (volume, sourcePath) => {
+const buildPreviewFile = async (volume, sourceBytes) => {
   fs.mkdirSync(previewsDir, { recursive: true });
 
   const version = new Date(volume.updatedAt || Date.now()).getTime();
@@ -287,7 +371,7 @@ const buildPreviewFile = async (volume, sourcePath) => {
 
   if (fs.existsSync(target)) return target;
 
-  const source = await PDFDocument.load(fs.readFileSync(sourcePath), {
+  const source = await PDFDocument.load(sourceBytes, {
     ignoreEncryption: true,
   });
 
@@ -299,7 +383,8 @@ const buildPreviewFile = async (volume, sourcePath) => {
 
   // Төлбөртэй ботийн бүх хуудсыг үзлэгээр задруулахгүй
   const price = await effectiveVolumePrice(volume);
-  if (price > 0) previewPages = Math.min(previewPages, Math.max(1, totalPages - 1));
+  if (price > 0)
+    previewPages = Math.min(previewPages, Math.max(1, totalPages - 1));
   previewPages = Math.min(previewPages, totalPages);
 
   if (previewPages <= 0) return null;
@@ -330,7 +415,9 @@ const buildPreviewFile = async (volume, sourcePath) => {
 
   // Хуучин хувилбаруудыг цэвэрлэнэ
   fs.readdirSync(previewsDir)
-    .filter((name) => name.startsWith(`${volume._id}-`) && name.endsWith(".pdf"))
+    .filter(
+      (name) => name.startsWith(`${volume._id}-`) && name.endsWith(".pdf"),
+    )
     .filter((name) => name !== path.basename(target))
     .forEach((name) => {
       try {
@@ -358,7 +445,10 @@ const resolveStreamUser = async (req) => {
   }
 
   // Файлын токен зөвхөн тухайн боть дээр хүчинтэй
-  if (payload.scope === "volume-file" && String(payload.volumeId) !== String(req.params.volumeId)) {
+  if (
+    payload.scope === "volume-file" &&
+    String(payload.volumeId) !== String(req.params.volumeId)
+  ) {
     return null;
   }
 
@@ -370,10 +460,15 @@ const resolveStreamUser = async (req) => {
 
 exports.issueVolumeFileToken = async (req, res) => {
   try {
-    const volume = await Volume.findOne({ _id: req.params.volumeId, isPublished: true });
+    const volume = await Volume.findOne({
+      _id: req.params.volumeId,
+      isPublished: true,
+    });
 
     if (!volume) {
-      return res.status(404).json({ success: false, message: "Боть олдсонгүй" });
+      return res
+        .status(404)
+        .json({ success: false, message: "Боть олдсонгүй" });
     }
 
     if (!(await hasVolumeAccess(req.user, volume))) {
@@ -415,13 +510,20 @@ exports.streamVolumeFile = async (req, res) => {
     const user = await resolveStreamUser(req);
 
     if (!user) {
-      return res.status(401).json({ success: false, message: "Файл авах эрхгүй байна" });
+      return res
+        .status(401)
+        .json({ success: false, message: "Файл авах эрхгүй байна" });
     }
 
-    const volume = await Volume.findOne({ _id: req.params.volumeId, isPublished: true });
+    const volume = await Volume.findOne({
+      _id: req.params.volumeId,
+      isPublished: true,
+    });
 
     if (!volume) {
-      return res.status(404).json({ success: false, message: "Боть олдсонгүй" });
+      return res
+        .status(404)
+        .json({ success: false, message: "Боть олдсонгүй" });
     }
 
     if (!(await hasVolumeAccess(user, volume))) {
@@ -431,10 +533,19 @@ exports.streamVolumeFile = async (req, res) => {
       });
     }
 
+    if (isR2ObjectUrl(volume.pdfUrl)) {
+      return await streamR2PdfFile(req, res, volume.pdfUrl, {
+        filename: volume.pdfOriginalName || `${volume.title || "боть"}.pdf`,
+        download: String(req.query.download) === "1",
+      });
+    }
+
     const filePath = resolveUploadFile(volume.pdfUrl);
 
     if (!filePath || !fs.existsSync(filePath)) {
-      return res.status(404).json({ success: false, message: "PDF файл олдсонгүй" });
+      return res
+        .status(404)
+        .json({ success: false, message: "PDF файл олдсонгүй" });
     }
 
     return streamPdfFile(req, res, filePath, {
@@ -449,16 +560,30 @@ exports.streamVolumeFile = async (req, res) => {
 // Урьдчилан үзэх: эхний N хуудас, нээлттэй
 const streamVolumePreview = async (req, res) => {
   try {
-    const volume = await Volume.findOne({ _id: req.params.volumeId, isPublished: true });
+    const volume = await Volume.findOne({
+      _id: req.params.volumeId,
+      isPublished: true,
+    });
 
     if (!volume) {
-      return res.status(404).json({ success: false, message: "Боть олдсонгүй" });
+      return res
+        .status(404)
+        .json({ success: false, message: "Боть олдсонгүй" });
     }
 
-    const sourcePath = resolveUploadFile(volume.pdfUrl);
-
-    if (!sourcePath || !fs.existsSync(sourcePath)) {
-      return res.status(404).json({ success: false, message: "PDF файл олдсонгүй" });
+    let sourceBytes;
+    if (isR2ObjectUrl(volume.pdfUrl)) {
+      sourceBytes = await getR2ObjectBuffer(volume.pdfUrl);
+    } else {
+      const sourcePath = resolveUploadFile(volume.pdfUrl);
+      if (sourcePath && fs.existsSync(sourcePath)) {
+        sourceBytes = fs.readFileSync(sourcePath);
+      }
+    }
+    if (!sourceBytes) {
+      return res
+        .status(404)
+        .json({ success: false, message: "PDF файл олдсонгүй" });
     }
 
     if (Number(volume.previewPages ?? 0) <= 0) {
@@ -468,7 +593,7 @@ const streamVolumePreview = async (req, res) => {
       });
     }
 
-    const previewPath = await buildPreviewFile(volume, sourcePath);
+    const previewPath = await buildPreviewFile(volume, sourceBytes);
 
     if (!previewPath) {
       return res.status(403).json({
@@ -517,7 +642,9 @@ exports.saveSession = async (req, res) => {
     const volume = await Volume.findById(req.body.volumeId).select("_id book");
 
     if (!volume) {
-      return res.status(404).json({ success: false, message: "Боть олдсонгүй" });
+      return res
+        .status(404)
+        .json({ success: false, message: "Боть олдсонгүй" });
     }
 
     const seconds = Math.round(Number(req.body.seconds) || 0);
@@ -595,8 +722,16 @@ exports.getStats = async (req, res) => {
     });
 
     const [totalsAgg] = await ReadingLog.aggregate([
-      { $match: { user: new (require("mongoose").Types.ObjectId)(req.user.id) } },
-      { $group: { _id: null, seconds: { $sum: "$seconds" }, pages: { $sum: "$pages" } } },
+      {
+        $match: { user: new (require("mongoose").Types.ObjectId)(req.user.id) },
+      },
+      {
+        $group: {
+          _id: null,
+          seconds: { $sum: "$seconds" },
+          pages: { $sum: "$pages" },
+        },
+      },
     ]);
 
     const progress = await ReadingProgress.find({ user: req.user.id }).select(

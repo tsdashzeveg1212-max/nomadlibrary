@@ -46,14 +46,13 @@ export default function AdminHome() {
           <p>Хэрэглэгч, төлбөр, уншилт, сэтгэгдлийг нэг дороос удирдана.</p>
         </div>
 
-        <div className="admin-top-actions">
-          <Link className="button button-outline button-small" to="/admin/catalog">
-            <BookOpen size={14} /> Номын удирдлага
-          </Link>
-        </div>
+        <div className="admin-top-actions" aria-hidden="true" />
       </div>
 
       <nav className="admin-tabs" aria-label="Админ цэс">
+        <Link className="admin-tab admin-tab-catalog" to="/admin/catalog">
+          <BookOpen size={15} /> Номын удирдлага
+        </Link>
         {TABS.map(({ key, label, icon: Icon }) => (
           <button
             key={key}

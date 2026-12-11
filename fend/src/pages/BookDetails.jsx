@@ -1,5 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { useParams, Link, useNavigate, useSearchParams } from "react-router-dom";
+import {
+  useParams,
+  Link,
+  useNavigate,
+  useSearchParams,
+} from "react-router-dom";
 import {
   ArrowLeft,
   BookOpen,
@@ -88,9 +93,7 @@ export default function BookDetails() {
       .then((r) => {
         setReviews(r.data.data || []);
         setReviewAverage(r.data.average || 0);
-        setReviewAccess(
-          r.data.access || { canReview: false, loggedIn: false },
-        );
+        setReviewAccess(r.data.access || { canReview: false, loggedIn: false });
       })
       .catch(() => setReviews([]));
   useEffect(() => {
@@ -148,8 +151,7 @@ export default function BookDetails() {
     const remaining = (book.volumes || [])
       .map((volume) => ({ volume, price: priceOf(book, volume) }))
       .filter(
-        (item) =>
-          item.price > 0 && !ownedIds.includes(String(item.volume._id)),
+        (item) => item.price > 0 && !ownedIds.includes(String(item.volume._id)),
       );
 
     if (remaining.length < 2) return;
@@ -203,6 +205,15 @@ export default function BookDetails() {
       paid ? `${message} Төлсөн дүн: ${formatPrice(paid)}.` : message,
     );
   };
+  const finishGiftCheckout = (data) => {
+    setCheckout(null);
+    setGift(null);
+    const recipientEmail = data?.data?.recipient?.email;
+    const paid = Number(data?.data?.paid ?? data?.data?.amount ?? 0);
+    notify.success(
+      `${data?.message || "Номын бэлэг амжилттай илгээгдлээ."}${recipientEmail ? ` ${recipientEmail} хаяг руу хүргэлээ.` : ""}${paid ? ` Төлсөн дүн: ${formatPrice(paid)}.` : ""}`,
+    );
+  };
   // ?buy=1 холбоос: эрх ачаалсны дараа шууд төлбөрийн цонхыг нээнэ
   useEffect(() => {
     if (!quickBuy || deepLinkRef.current || loading || !book) return;
@@ -219,8 +230,7 @@ export default function BookDetails() {
     const payable = (book.volumes || [])
       .map((volume) => ({ volume, price: priceOf(book, volume) }))
       .filter(
-        (item) =>
-          item.price > 0 && !ownedIds.includes(String(item.volume._id)),
+        (item) => item.price > 0 && !ownedIds.includes(String(item.volume._id)),
       );
 
     if (isSingleBook(book) && payable[0]) openVolumeCheckout(payable[0].volume);
@@ -254,13 +264,29 @@ export default function BookDetails() {
     setGiftBusy(true);
 
     try {
-      const { data } = await api.post(`/purchases/gift/${gift._id}`, {
-        email: giftEmail,
-        message: giftMessage,
+      const { data } = await api.post(`/purchases/gift/${gift._id}/validate`, {
+        email: giftEmail.trim().toLowerCase(),
       });
-      notify.success(
-        `"${gift.title}" ${data.data.recipient.email} хаяг руу бэлэглэгдлээ.`,
-      );
+      setCheckout({
+        eyebrow: "GIFT A BOOK",
+        title: "Бэлэглэх төлбөр",
+        note: `${data.data.recipient.email} хаягт ном төлбөр баталгаажсаны дараа нээгдэнэ.`,
+        items: [
+          {
+            key: gift._id,
+            label: gift.title || book?.title || "Номын боть",
+            note: `Хүлээн авагч: ${data.data.recipient.email}`,
+            price: data.data.amount,
+          },
+        ],
+        total: data.data.amount,
+        endpoint: `/purchases/gift/${gift._id}`,
+        payload: {
+          email: data.data.recipient.email,
+          message: giftMessage.trim(),
+        },
+        isGift: true,
+      });
       setGift(null);
     } catch (e) {
       notify.error(getError(e));
@@ -412,7 +438,8 @@ export default function BookDetails() {
   const saved = isSaved(book._id);
   const singleVolume = single ? volumes[0] || null : null;
   const singlePrice = singleVolume ? priceOf(book, singleVolume) : 0;
-  const singleOwned = !!singleVolume && ownedIds.includes(String(singleVolume._id));
+  const singleOwned =
+    !!singleVolume && ownedIds.includes(String(singleVolume._id));
   const singleLocked = !!singleVolume && singlePrice > 0 && !singleOwned;
   const singlePages =
     (singleVolume && singleVolume.totalPages) || book.totalPages || 0;
@@ -469,9 +496,7 @@ export default function BookDetails() {
         </div>
         <div className="detail-copy">
           <div className="detail-tags">
-            <span className="category-pill">
-              {book.category || "Ерөнхий"}
-            </span>
+            <span className="category-pill">{book.category || "Ерөнхий"}</span>
             <span
               className={single ? "type-badge single" : "type-badge series"}
             >
@@ -708,9 +733,7 @@ export default function BookDetails() {
                             type="button"
                             className="icon-button wide-icon"
                             title={
-                              inCart(v._id)
-                                ? "Сагсанд байна"
-                                : "Сагсанд нэмэх"
+                              inCart(v._id) ? "Сагсанд байна" : "Сагсанд нэмэх"
                             }
                             onClick={() => addCart(v, price)}
                             disabled={inCart(v._id)}
@@ -850,7 +873,11 @@ export default function BookDetails() {
           <div className="review-login">
             <MessageSquare size={17} />
             <span>Сэтгэгдэл үлдээхийн тулд нэвтэрнэ үү.</span>
-            <Link to="/login" state={{ from: `/books/${id}` }} className="text-link">
+            <Link
+              to="/login"
+              state={{ from: `/books/${id}` }}
+              className="text-link"
+            >
               Нэвтрэх
             </Link>
           </div>
@@ -862,7 +889,10 @@ export default function BookDetails() {
                 <div className="review-item-head">
                   <div className="review-author">
                     <span className="review-avatar">
-                      {(review.user?.name || "Уншигч").trim().charAt(0).toUpperCase()}
+                      {(review.user?.name || "Уншигч")
+                        .trim()
+                        .charAt(0)
+                        .toUpperCase()}
                     </span>
                     <span>
                       <b>
@@ -970,17 +1000,16 @@ export default function BookDetails() {
               />
             </label>
             <button
-              type="button"
+              type="submit"
               className="button button-dark full-button"
-              onClick={sendGift}
               disabled={giftBusy || !giftEmail.trim()}
             >
-              <Gift size={15} />
-              {giftBusy ? "Илгээж байна..." : "Бэлэглэх"}
+              <ShoppingBag size={15} />
+              {giftBusy ? "Шалгаж байна..." : "Төлбөр үргэлжлүүлэх"}
             </button>
             <small className="gift-note">
-              Хүлээн авагч бүртгэлтэй байх шаардлагатай. Төлбөр таны
-              данснаас гарна.
+              Хүлээн авагч бүртгэлтэй байх шаардлагатай. Төлбөр төлөгдсөний
+              дараа бэлэг хүлээн авагчид нээгдэнэ.
             </small>
           </form>
         </div>
@@ -994,8 +1023,10 @@ export default function BookDetails() {
         preDiscount={checkout?.preDiscount || 0}
         preDiscountLabel={checkout?.preDiscountLabel}
         endpoint={checkout?.endpoint}
+        payload={checkout?.payload}
+        note={checkout?.note}
         onClose={() => setCheckout(null)}
-        onSuccess={finishCheckout}
+        onSuccess={checkout?.isGift ? finishGiftCheckout : finishCheckout}
       />
     </section>
   );

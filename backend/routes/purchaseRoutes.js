@@ -106,6 +106,7 @@ const {
   getMyPurchases,
   purchaseCart,
   purchaseBundle,
+  validateGift,
   giftVolume,
   validateCoupon,
 } = require("../controllers/purchaseController");
@@ -124,6 +125,7 @@ router.post("/volume/:volumeId", protect, purchaseVolume);
 // Сагс, багц, бэлэг, промо код
 router.post("/cart", protect, purchaseCart);
 router.post("/book/:bookId/bundle", protect, purchaseBundle);
+router.post("/gift/:volumeId/validate", protect, validateGift);
 router.post("/gift/:volumeId", protect, giftVolume);
 router.post("/coupon/validate", protect, validateCoupon);
 
@@ -133,7 +135,9 @@ router.post("/create-qpay", protect, async (req, res) => {
     const { amount, description, metadata } = req.body;
 
     if (!amount || Number(amount) <= 0) {
-      return res.status(400).json({ success: false, message: "Төлбөрийн дүн буруу байна" });
+      return res
+        .status(400)
+        .json({ success: false, message: "Төлбөрийн дүн буруу байна" });
     }
 
     const paymentIntent = await wire.paymentIntents.create({
@@ -146,9 +150,12 @@ router.post("/create-qpay", protect, async (req, res) => {
       },
     });
 
-    const confirmedIntent = await wire.paymentIntents.confirm(paymentIntent.id, {
-      operator: "qpay",
-    });
+    const confirmedIntent = await wire.paymentIntents.confirm(
+      paymentIntent.id,
+      {
+        operator: "qpay",
+      },
+    );
 
     res.json({
       success: true,

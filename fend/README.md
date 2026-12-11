@@ -23,6 +23,14 @@
 
 Таны backend-ийн `CLIENT_URL=http://localhost:3000` тохиргоотой тааруулж Vite-ийг 3000 порт дээр ажиллуулав.
 
+Бүртгэлийн и-мэйл баталгаажуулалтад `backend/.env.example`-ийг жишээ болгон ашиглаж `MAIL_*` болон `EMAIL_OTP_SECRET` утгуудыг backend-ийн `.env` файлд тохируулна. Gmail ашиглах бол Google Account дээр 2-Step Verification асааж App Password үүсгэн `MAIL_PASS`-д хийнэ. Энгийн Gmail нууц үгээ бүү ашигла.
+
+## Cloudflare R2 ба MongoDB Atlas
+
+Номын нэр, зохиогч, тайлбар, ангилал, үнэ болон R2 object key нь MongoDB-д хадгалагдана. PDF-ийн файлын агуулга R2 bucket-д хадгалагдаж, унших үед эрх шалгасан backend endpoint-оор дамжина. R2 тохиргоог backend-ийн `.env` файлд `backend/.env.example`-ийн `R2_ENDPOINT`, `R2_BUCKET_NAME`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` түлхүүрт хийнэ. Cloudflare R2-ийн S3 API endpoint болон зөвхөн тухайн bucket-д Object Read/Write эрхтэй API token ашиглана. Тохиргооны утгууд байхгүй үед development орчин хуучин local `backend/uploads/books` хадгалалтаа хэрэглэнэ.
+
+MongoDB Atlas ашиглахдаа Atlas connection string-ээ `MONGO_URI`-д тавьж, Atlas Network Access-д backend ажиллах серверийн IP-г зөвшөөрнө. `R2` нэртэй локал тохиргооны файл credential агуулж болзошгүй тул commit/push хийхгүй; нууц түлхүүрүүдийг `.env`-д л хадгална.
+
 ## GitHub Pages
 
 GitHub Actions нь `main` салбар руу push хийхэд frontend-ийг автоматаар build хийнэ. Repository-ийн **Settings → Pages → Build and deployment → Source** хэсэгт **GitHub Actions**-ийг сонгоно. Сайт `https://dashaasoft.github.io/nomadlibrary/` дээр нийтлэгдэнэ.
