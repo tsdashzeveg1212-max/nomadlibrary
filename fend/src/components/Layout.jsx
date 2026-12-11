@@ -13,6 +13,7 @@ import {
   ShoppingBag,
   ShoppingCart,
   Moon,
+  Snowflake,
   Sun,
 } from "lucide-react";
 import NotificationBell from "./NotificationBell";
@@ -39,6 +40,9 @@ export default function Layout({ children }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [avatarFailed, setAvatarFailed] = useState(false);
+  const [snowEnabled, setSnowEnabled] = useState(
+    () => localStorage.getItem("snowfall_enabled") !== "false",
+  );
   const accountRef = useRef(null);
   const navigate = useNavigate();
 
@@ -106,9 +110,15 @@ export default function Layout({ children }) {
     closeMenus();
   };
 
+  const toggleSnowfall = () => {
+    const next = !snowEnabled;
+    localStorage.setItem("snowfall_enabled", String(next));
+    setSnowEnabled(next);
+  };
+
   return (
     <div className="app-shell">
-      <Snowfall />
+      <Snowfall enabled={snowEnabled} />
 
       <header className="site-header">
         <div className="header-inner">
@@ -156,6 +166,20 @@ export default function Layout({ children }) {
             )}
           </nav>
           <div className="header-actions">
+            <button
+              type="button"
+              className={
+                snowEnabled
+                  ? "icon-button snow-toggle active"
+                  : "icon-button snow-toggle"
+              }
+              onClick={toggleSnowfall}
+              title={snowEnabled ? "Цасыг унтраах" : "Цасыг асаах"}
+              aria-label={snowEnabled ? "Цасыг унтраах" : "Цасыг асаах"}
+              aria-pressed={snowEnabled}
+            >
+              <Snowflake size={19} />
+            </button>
             <button
               type="button"
               className="icon-button theme-toggle"

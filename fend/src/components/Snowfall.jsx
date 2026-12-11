@@ -101,10 +101,12 @@ function createFlake(width, height, sprites) {
   };
 }
 
-export default function Snowfall() {
+export default function Snowfall({ enabled = true }) {
   const canvasRef = useRef(null);
 
   useEffect(() => {
+    if (!enabled) return undefined;
+
     const canvas = canvasRef.current;
     const context = canvas?.getContext("2d", { alpha: true });
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -218,21 +220,9 @@ export default function Snowfall() {
       window.removeEventListener("resize", resize);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
-  }, []);
+  }, [enabled]);
 
-  return (
-    <canvas
-      ref={canvasRef}
-      className="snowfall"
-      style={{
-        position: "fixed",
-        inset: 0,
-        width: "100vw",
-        height: "100vh",
-        pointerEvents: "none",
-        zIndex: 9999,
-      }}
-      aria-hidden="true"
-    />
-  );
+  if (!enabled) return null;
+
+  return <canvas ref={canvasRef} className="snowfall" aria-hidden="true" />;
 }
