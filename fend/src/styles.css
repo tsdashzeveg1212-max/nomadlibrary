@@ -40,6 +40,16 @@ button {
   display: flex;
   flex-direction: column;
 }
+.snowfall {
+  position: fixed;
+  inset: 0;
+  z-index: 8;
+  display: block;
+  width: 100vw;
+  height: 100dvh;
+  opacity: 0.8;
+  pointer-events: none;
+}
 main {
   flex: 1;
 }

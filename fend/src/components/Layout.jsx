@@ -16,6 +16,7 @@ import {
   Sun,
 } from "lucide-react";
 import NotificationBell from "./NotificationBell";
+import Snowfall from "./Snowfall";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import { assetUrl } from "../api";
@@ -107,6 +108,8 @@ export default function Layout({ children }) {
 
   return (
     <div className="app-shell">
+      <Snowfall />
+
       <header className="site-header">
         <div className="header-inner">
           <Link to="/" className="brand">
