@@ -4945,6 +4945,10 @@ select.select-box {
   }
 }
 @media (max-width: 650px) {
+  .reader-page {
+    min-width: 0;
+    overflow-x: hidden;
+  }
   .reader-top {
     flex-wrap: wrap;
     gap: 10px;
@@ -4955,13 +4959,88 @@ select.select-box {
   }
   .reader-body {
     flex-direction: column;
+    width: 100%;
+    min-width: 0;
   }
   .reader-panel {
     width: 100%;
+    min-width: 0;
     max-height: none;
+    position: static;
+  }
+  .reader-page.reader-fullscreen {
+    width: 100%;
+    height: 100dvh;
+    min-height: 0;
+    max-height: 100dvh;
+    padding: 10px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .reader-page.reader-fullscreen .reader-body {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .reader-page.reader-fullscreen .reader-body .pdf-stage {
+    height: 100%;
+    min-height: 0;
+    max-height: none;
+    flex: 1 1 auto;
+  }
+  .reader-page.reader-fullscreen .reader-panel {
+    position: absolute;
+    inset: auto 8px 8px;
+    z-index: 5;
+    width: auto;
+    max-height: min(48%, 360px);
+    overflow: auto;
+    box-shadow: 0 12px 34px rgba(0, 0, 0, 0.35);
+  }
+  .reader-page.reader-fullscreen .progress-panel {
+    display: none;
   }
   .reader-body .pdf-stage {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    height: 65vh;
+    min-height: 420px;
+    max-height: 65vh;
+    flex: 0 0 auto;
     padding: 12px 12px 56px;
+    overscroll-behavior: contain;
+  }
+  .pdf-page-shell {
+    flex: 0 0 auto;
+  }
+  .progress-panel {
+    width: 100%;
+    min-width: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
+    gap: 14px;
+  }
+  .progress-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: end;
+    gap: 10px;
+    width: 100%;
+  }
+  .progress-fields label {
+    min-width: 0;
+  }
+  .progress-fields input {
+    min-width: 0;
+    width: 100%;
+  }
+  .progress-fields .button {
+    grid-column: 1 / -1;
+    width: 100%;
   }
   .continue-card {
     padding: 12px;

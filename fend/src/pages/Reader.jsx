@@ -549,7 +549,7 @@ export default function Reader() {
   return (
     <section
       ref={sectionRef}
-      className={dark ? "reader-page reader-dark" : "reader-page"}
+      className={`reader-page${dark ? " reader-dark" : ""}${isFullscreen ? " reader-fullscreen" : ""}`}
     >
       <div className="reader-top">
         <Link to={`/books/${volume.book?._id || ""}`} className="back-link">
@@ -869,7 +869,6 @@ export default function Reader() {
           {
             key: volumeId,
             label: volume?.title || "Боть",
-            note: volume?.pdfOriginalName || "",
             price: effectivePrice,
           },
         ]}
