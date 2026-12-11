@@ -791,14 +791,39 @@ main {
   color: #929187;
 }
 .volume-list {
-  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
 }
 .volume-row {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 16px 8px;
-  border-bottom: 1px solid var(--line);
+  width: 100%;
+  min-width: 0;
+}
+.volume-book-icon .volume-thumb {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  box-shadow: none;
+}
+.volume-book-icon.has-cover {
+  width: 48px;
+  height: 64px;
+  border-radius: 4px;
+  background: transparent;
+  overflow: hidden;
+}
+.volume-book-icon.has-cover .volume-thumb {
+  width: 48px;
+  height: 64px;
+  border-radius: 4px;
+  object-fit: cover;
+  box-shadow: 0 4px 10px #2224;
+}
+.volume-book-panel .volume-book-price {
+  min-width: 112px;
+}
+.volume-book-panel .single-book-actions .button {
+  white-space: nowrap;
 }
 .volume-icon {
   width: 42px;
@@ -2533,12 +2558,6 @@ main {
   .volume-row {
     gap: 9px;
   }
-  .volume-info b {
-    font-size: 11px;
-  }
-  .volume-info small {
-    font-size: 9px;
-  }
   .volume-row .button {
     padding: 8px;
     font-size: 10px;
@@ -2642,6 +2661,17 @@ main {
     width: 46px;
     height: 46px;
   }
+  .volume-book-icon.has-cover {
+    width: 42px;
+    height: 56px;
+  }
+  .volume-book-icon.has-cover .volume-thumb {
+    width: 42px;
+    height: 56px;
+  }
+  .volume-book-panel .volume-book-price {
+    min-width: 0;
+  }
   .single-book-info b {
     font-size: 17px;
   }
@@ -2661,6 +2691,12 @@ main {
   .single-book-actions .button {
     flex: 1;
     padding: 10px 8px;
+  }
+  .volume-book-panel .single-book-actions {
+    gap: 8px;
+  }
+  .volume-book-panel .single-book-actions .button {
+    flex: 1 1 120px;
   }
   .type-choice {
     grid-template-columns: 1fr;
@@ -5491,6 +5527,37 @@ select.select-box {
   background: var(--paper);
   border: 1px solid var(--line);
   box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55);
+}
+
+:root[data-theme="dark"] .toast {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-left-width: 3px;
+  box-shadow: 0 16px 34px rgba(0, 0, 0, 0.4);
+}
+
+:root[data-theme="dark"] .toast-success {
+  border-left-color: #75a57a;
+}
+
+:root[data-theme="dark"] .toast-message {
+  color: var(--ink);
+}
+
+:root[data-theme="dark"] .toast-icon {
+  background: #2b3b30;
+  color: #a7d1a5;
+}
+
+:root[data-theme="dark"] .toast-close:hover {
+  background: var(--surface-alt);
+  color: var(--ink);
+}
+
+:root[data-theme="dark"] .gift-hint {
+  background: var(--surface-alt);
+  border-color: var(--line);
+  color: var(--muted);
 }
 
 :root[data-theme="dark"] .google-holder .nsm7Bb-HzV7m-LgbsSe {

@@ -677,42 +677,44 @@ export default function BookDetails() {
                   const owned = ownedIds.includes(String(v._id));
                   const locked = price > 0 && !owned;
                   return (
-                    <div className="volume-row" key={v._id}>
-                      {v.image ? (
-                        <img
-                          className="volume-thumb"
-                          src={assetUrl(v.image)}
-                          alt={v.title}
-                        />
-                      ) : (
-                        <div className="volume-icon">
-                          <BookOpen />
-                        </div>
-                      )}
-                      <div className="volume-info">
-                        <b>
-                          {v.title}
-                          {v.totalPages ? (
-                            <span className="volume-pages">
-                              {v.totalPages} хуудас
-                            </span>
-                          ) : null}
-                        </b>
-                        <small>{v.volumeNumber}-р боть</small>
-                      </div>
-                      <span
-                        className={
-                          locked ? "volume-price" : "volume-price free"
-                        }
+                    <div
+                      className="volume-row single-book-panel volume-book-panel"
+                      key={v._id}
+                    >
+                      <div
+                        className={`single-book-icon volume-book-icon${v.image ? " has-cover" : ""}`}
                       >
-                        {locked
-                          ? formatPrice(price)
-                          : owned
-                            ? "Худалдан авсан"
-                            : "Үнэгүй"}
-                      </span>
+                        {v.image ? (
+                          <img
+                            className="volume-thumb"
+                            src={assetUrl(v.image)}
+                            alt=""
+                          />
+                        ) : (
+                          <BookOpen size={27} />
+                        )}
+                      </div>
+                      <div className="single-book-info volume-info">
+                        <small>{v.volumeNumber}-Р БОТЬ</small>
+                        <b>{v.title}</b>
+                        <span>
+                          {v.totalPages
+                            ? `${v.totalPages} хуудас`
+                            : "Цахим уншлага"}
+                        </span>
+                      </div>
+                      <div className="single-book-price volume-book-price">
+                        <small>{owned ? "ТӨЛӨВ" : "ҮНЭ"}</small>
+                        <b>
+                          {locked
+                            ? formatPrice(price)
+                            : owned
+                              ? "Худалдан авсан"
+                              : "Үнэгүй"}
+                        </b>
+                      </div>
                       {locked ? (
-                        <>
+                        <div className="single-book-actions">
                           <Link
                             className="button button-outline button-small"
                             to={`/read/${v._id}`}
@@ -727,30 +729,23 @@ export default function BookDetails() {
                           </button>
                           <button
                             type="button"
-                            className="icon-button wide-icon"
-                            title={
-                              inCart(v._id) ? "Сагсанд байна" : "Сагсанд нэмэх"
-                            }
+                            className="button button-outline button-small"
                             onClick={() => addCart(v, price)}
                             disabled={inCart(v._id)}
                           >
-                            {inCart(v._id) ? (
-                              <Check size={15} />
-                            ) : (
-                              <ShoppingCart size={15} />
-                            )}
+                            <ShoppingCart size={15} />
+                            {inCart(v._id) ? "Сагсанд байна" : "Сагсанд"}
                           </button>
                           <button
                             type="button"
-                            className="icon-button wide-icon"
-                            title="Өөр хүнд бэлэглэх"
+                            className="button button-outline button-small"
                             onClick={() => openGift(v)}
                           >
-                            <Gift size={15} />
+                            <Gift size={15} /> Бэлэглэх
                           </button>
-                        </>
+                        </div>
                       ) : (
-                        <>
+                        <div className="single-book-actions">
                           <button
                             className="button button-outline button-small"
                             onClick={() => openPdf(v)}
@@ -765,7 +760,7 @@ export default function BookDetails() {
                           >
                             Унших <span>→</span>
                           </Link>
-                        </>
+                        </div>
                       )}
                     </div>
                   );
