@@ -37,8 +37,13 @@ export default function Layout({ children }) {
   const cart = useCart();
   const [menuOpen, setMenuOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
+  const [avatarFailed, setAvatarFailed] = useState(false);
   const accountRef = useRef(null);
   const navigate = useNavigate();
+
+  useEffect(() => {
+    setAvatarFailed(false);
+  }, [user?.avatar]);
 
   useEffect(() => {
     if (!accountOpen) return;
@@ -174,15 +179,19 @@ export default function Layout({ children }) {
                     onClick={() => setAccountOpen((open) => !open)}
                     aria-haspopup="menu"
                     aria-expanded={accountOpen}
+                    aria-label={`Аккаунтын цэс: ${user.name}`}
                   >
                     <span className="avatar">
-                      {user.avatar ? (
-                        <img src={assetUrl(user.avatar)} alt="" />
+                      {user.avatar && !avatarFailed ? (
+                        <img
+                          src={assetUrl(user.avatar)}
+                          alt=""
+                          onError={() => setAvatarFailed(true)}
+                        />
                       ) : (
-                        initials(user.name)
+                        initials(user.name).slice(0, 1)
                       )}
                     </span>
-                    <span className="account-name">{user.name}</span>
                     <ChevronDown size={15} className="account-caret" />
                   </button>
                   {accountOpen && (
