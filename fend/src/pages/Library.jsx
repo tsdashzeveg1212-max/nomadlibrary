@@ -27,7 +27,7 @@ const SORTS = [
 ];
 
 const PRICES = [
-  { value: "all", label: "Бүх үнэ" },
+  { value: "all", label: "Бүх ном" },
   { value: "free", label: "Үнэгүй" },
   { value: "paid", label: "Төлбөртэй" },
 ];

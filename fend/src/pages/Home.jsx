@@ -18,7 +18,7 @@ import { lowestPriceOf } from "../price";
 import FilterMenu from "../components/FilterMenu";
 
 const HOME_PRICES = [
-  { value: "all", label: "Бүх үнэ" },
+  { value: "all", label: "Бүх ном" },
   { value: "free", label: "Үнэгүй" },
   { value: "paid", label: "Төлбөртэй" },
 ];
