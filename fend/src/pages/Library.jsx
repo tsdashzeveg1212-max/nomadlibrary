@@ -135,12 +135,26 @@ export default function Library() {
   const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [category, setCategory] = useState(initialParams.get("category") || "");
+  const [categoryList, setCategoryList] = useState([]);
+
+  useEffect(() => {
+    api
+      .get("/categories")
+      .then((r) =>
+        setCategoryList(
+          (r.data.data || []).map((item) => item.name).filter(Boolean),
+        ),
+      )
+      .catch(() => setCategoryList([]));
+  }, []);
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
     setSearch(params.get("search") || "");
     setPrice(params.get("price") || "all");
     setSort(params.get("sort") || "newest");
+    setCategory(params.get("category") || "");
   }, [location.search]);
 
   // Хайлтыг бичих бүрт биш, 400мс зогссоны дараа илгээнэ
@@ -152,7 +166,7 @@ export default function Library() {
   // Шүүлтүүр өөрчлөгдөхөд эхний хуудас руу буцаана
   useEffect(() => {
     setPage(1);
-  }, [term, sort, price]);
+  }, [term, sort, price, category]);
 
   useEffect(() => {
     let alive = true;
@@ -162,6 +176,7 @@ export default function Library() {
       .get("/books", {
         params: {
           search: term || undefined,
+          category: category || undefined,
           sort,
           price,
           page,
@@ -186,7 +201,7 @@ export default function Library() {
     return () => {
       alive = false;
     };
-  }, [term, sort, price, page]);
+  }, [term, sort, price, category, page]);
 
   const booksByCategory = books.reduce((groups, book) => {
     const categoryName = book.category?.trim() || "Ерөнхий";
@@ -241,6 +256,19 @@ export default function Library() {
           />
           {search && <button onClick={() => setSearch("")}>Арилгах</button>}
         </label>
+        <FilterMenu
+          icon={<Tag size={17} />}
+          value={category}
+          options={[
+            { value: "", label: "Бүх ангилал" },
+            ...categoryList.map((name) => ({ value: name, label: name })),
+          ]}
+          onChange={(value) => {
+            setCategory(value);
+            updateFilterParams("category", value, "");
+          }}
+          label="Ангиллын шүүлтүүр"
+        />
         <FilterMenu
           icon={<Tag size={17} />}
           value={price}

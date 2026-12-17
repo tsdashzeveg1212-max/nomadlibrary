@@ -821,8 +821,8 @@ main {
 }
 .filter-menu-trigger:hover,
 .filter-menu-trigger.open {
-  border-color: #b7beaf;
-  background: #fff;
+  border-color: var(--green);
+  background: var(--surface-alt, var(--paper));
   box-shadow: 0 6px 18px rgba(54, 67, 54, 0.08);
 }
 .filter-menu-chevron {
@@ -843,7 +843,7 @@ main {
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--paper);
-  box-shadow: 0 16px 40px rgba(54, 67, 54, 0.14);
+  box-shadow: 0 16px 40px rgba(17, 23, 19, 0.14);
 }
 .filter-menu-option {
   width: 100%;
@@ -6131,6 +6131,9 @@ h4,
 
 :root[data-theme="dark"] .select-box,
 :root[data-theme="dark"] .search-box,
+:root[data-theme="dark"] .filter-menu-trigger,
+:root[data-theme="dark"] .filter-menu-options,
+:root[data-theme="dark"] .filter-menu-option,
 :root[data-theme="dark"] .input-wrap,
 :root[data-theme="dark"] .upload-field,
 :root[data-theme="dark"] .filter-count,
@@ -6149,6 +6152,15 @@ h4,
   background: var(--paper);
   color: var(--ink);
   border-color: var(--line);
+}
+
+:root[data-theme="dark"] .filter-menu-trigger:hover,
+:root[data-theme="dark"] .filter-menu-trigger.open,
+:root[data-theme="dark"] .filter-menu-option:hover,
+:root[data-theme="dark"] .filter-menu-option.active {
+  background: var(--surface-alt);
+  border-color: var(--line);
+  color: var(--ink);
 }
 
 :root[data-theme="dark"] .select-box select,

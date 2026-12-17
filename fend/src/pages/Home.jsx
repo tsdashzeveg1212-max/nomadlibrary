@@ -38,6 +38,8 @@ export default function Home() {
   const [search, setSearch] = useState("");
   const [price, setPrice] = useState("all");
   const [sort, setSort] = useState("newest");
+  const [category, setCategory] = useState("");
+  const [categoryList, setCategoryList] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [resume, setResume] = useState(null);
@@ -47,10 +49,21 @@ export default function Home() {
 
   useEffect(() => {
     api
-      .get("/books?limit=8")
+      .get("/books?limit=50")
       .then((r) => setBooks(r.data.data || []))
       .catch((e) => setError(getError(e)))
       .finally(() => setLoading(false));
+  }, []);
+
+  useEffect(() => {
+    api
+      .get("/categories")
+      .then((r) =>
+        setCategoryList(
+          (r.data.data || []).map((item) => item.name).filter(Boolean),
+        ),
+      )
+      .catch(() => setCategoryList([]));
   }, []);
 
   // "Үргэлжлүүлэн унших" болон долоо хоногийн үзүүлэлт
@@ -91,6 +104,12 @@ export default function Home() {
       )
     : [...books];
 
+  if (category) {
+    filteredBooks = filteredBooks.filter(
+      (book) => (book.category?.trim() || "Ерөнхий") === category,
+    );
+  }
+
   filteredBooks = filteredBooks.filter((book) => {
     const bookPrice = lowestPriceOf(book);
     if (price === "free") return bookPrice === 0;
@@ -112,6 +131,7 @@ export default function Home() {
   if (search.trim()) libraryParams.set("search", search.trim());
   if (price !== "all") libraryParams.set("price", price);
   if (sort !== "newest") libraryParams.set("sort", sort);
+  if (category) libraryParams.set("category", category);
   const libraryHref = `/library${libraryParams.size ? `?${libraryParams.toString()}` : ""}`;
 
   useEffect(() => {
@@ -166,6 +186,16 @@ export default function Home() {
               </button>
             )}
           </label>
+          <FilterMenu
+            icon={<Tag size={17} />}
+            value={category}
+            options={[
+              { value: "", label: "Бүх ангилал" },
+              ...categoryList.map((name) => ({ value: name, label: name })),
+            ]}
+            onChange={setCategory}
+            label="Ангиллын шүүлтүүр"
+          />
           <FilterMenu
             icon={<Tag size={17} />}
             value={price}
