@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import {
   Search,
   BookOpen,
@@ -14,6 +14,7 @@ import Loader from "../components/Loader";
 import { useAuth } from "../context/AuthContext";
 import { useToast } from "../context/ToastContext";
 import { useSavedBooks } from "../saved";
+import FilterMenu from "../components/FilterMenu";
 
 const PAGE_SIZE = 50;
 
@@ -117,6 +118,7 @@ function BookShelf({ category, books, isSaved, onToggleSave }) {
 export default function Library() {
   const { user } = useAuth();
   const location = useLocation();
+  const navigate = useNavigate();
   const { notify } = useToast();
   const { isSaved, toggle } = useSavedBooks();
 
@@ -125,23 +127,21 @@ export default function Library() {
     () => new URLSearchParams(location.search).get("search") || "",
   );
   const [term, setTerm] = useState("");
-  const [sort, setSort] = useState("newest");
-  const [price, setPrice] = useState("all");
+  const initialParams = new URLSearchParams(location.search);
+  const [sort, setSort] = useState(initialParams.get("sort") || "newest");
+  const [price, setPrice] = useState(initialParams.get("price") || "all");
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [categoryList, setCategoryList] = useState([]);
 
   useEffect(() => {
-    api
-      .get("/categories")
-      .then((r) =>
-        setCategoryList((r.data.data || []).map((c) => c.name).filter(Boolean)),
-      )
-      .catch(() => setCategoryList([]));
-  }, []);
+    const params = new URLSearchParams(location.search);
+    setSearch(params.get("search") || "");
+    setPrice(params.get("price") || "all");
+    setSort(params.get("sort") || "newest");
+  }, [location.search]);
 
   // Хайлтыг бичих бүрт биш, 400мс зогссоны дараа илгээнэ
   useEffect(() => {
@@ -194,12 +194,18 @@ export default function Library() {
     groups.get(categoryName).push(book);
     return groups;
   }, new Map());
-  const categoryOrder = [
-    ...categoryList.filter((name) => booksByCategory.has(name)),
-    ...[...booksByCategory.keys()].filter(
-      (name) => !categoryList.includes(name),
-    ),
-  ];
+  const categoryOrder = [];
+  for (const book of books) {
+    const categoryName = book.category?.trim() || "Ерөнхий";
+    if (!categoryOrder.includes(categoryName)) categoryOrder.push(categoryName);
+  }
+
+  const updateFilterParams = (key, value, fallback) => {
+    const params = new URLSearchParams(location.search);
+    if (value === fallback) params.delete(key);
+    else params.set(key, value);
+    navigate({ search: params.toString() ? `?${params.toString()}` : "" });
+  };
 
   const onToggleSave = async (bookId) => {
     try {
@@ -224,13 +230,7 @@ export default function Library() {
   }
 
   return (
-    <section className="container page-section">
-      <div className="page-intro">
-        <div className="eyebrow">DISCOVER YOUR NEXT READ</div>
-        <h1>Номын сан</h1>
-        <p>Сонирхсон номоо хайж олоод уншиж эхлээрэй.</p>
-      </div>
-
+    <section className="container page-section library-page">
       <div className="library-toolbar">
         <label className="search-box">
           <Search size={19} />
@@ -241,26 +241,26 @@ export default function Library() {
           />
           {search && <button onClick={() => setSearch("")}>Арилгах</button>}
         </label>
-        <label className="select-box">
-          <Tag size={17} />
-          <select value={price} onChange={(e) => setPrice(e.target.value)}>
-            {PRICES.map((item) => (
-              <option key={item.value} value={item.value}>
-                {item.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="select-box">
-          <ArrowDownUp size={17} />
-          <select value={sort} onChange={(e) => setSort(e.target.value)}>
-            {SORTS.map((item) => (
-              <option key={item.value} value={item.value}>
-                {item.label}
-              </option>
-            ))}
-          </select>
-        </label>
+        <FilterMenu
+          icon={<Tag size={17} />}
+          value={price}
+          options={PRICES}
+          onChange={(value) => {
+            setPrice(value);
+            updateFilterParams("price", value, "all");
+          }}
+          label="Үнийн шүүлтүүр"
+        />
+        <FilterMenu
+          icon={<ArrowDownUp size={17} />}
+          value={sort}
+          options={SORTS}
+          onChange={(value) => {
+            setSort(value);
+            updateFilterParams("sort", value, "newest");
+          }}
+          label="Эрэмбийн шүүлтүүр"
+        />
       </div>
 
       <div className="results-line">

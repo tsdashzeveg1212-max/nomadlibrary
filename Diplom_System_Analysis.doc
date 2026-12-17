@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">
+<head>
+<meta charset="utf-utf-8">
+<meta name="ProgId" content="Word.Document">
+<title>Системийн шинжилгээ - Nomad Library</title>
+<style>
+body { font-family: 'Times New Roman', serif; font-size: 12pt; line-height: 1.35; }
+h1 { font-size: 22pt; text-align: center; }
+h2 { font-size: 16pt; margin-top: 18pt; }
+h3 { font-size: 14pt; }
+pre { border: 1px solid #999; background: #f4f4f4; padding: 10pt; white-space: pre-wrap; font-family: Consolas, monospace; font-size: 9pt; }
+table { border-collapse: collapse; width: 100%; }
+th, td { border: 1px solid #777; padding: 6pt; vertical-align: top; }
+.note { background: #eef5ff; border-left: 4px solid #4472c4; padding: 8pt; }
+</style>
+</head>
+<body>
+<h1>СИСТЕМИЙН ШИНЖИЛГЭЭ</h1>
+<h2 style="text-align:center">Nomad Library цахим номын сангийн систем</h2>
+
+<h2>ЗУРГИЙН ЖАГСААЛТ</h2>
+<p><b>Зураг 1.</b> Системийн use case диаграмм</p>
+<p><b>Зураг 2.</b> Худалдан авалтын бүдүүвч объектын байдал</p>
+<p><b>Зураг 3.</b> Нэвтрэлтийн sequence диаграмм</p>
+<p><b>Зураг 4.</b> Боть худалдан авах sequence диаграмм</p>
+<p><b>Зураг 5.</b> Ном унших sequence диаграмм</p>
+<p><b>Зураг 6.</b> Худалдан авалт ба ном унших activity диаграмм</p>
+<p><b>Зураг 7.</b> Системийн deployment архитектур</p>
+<p><w:fldSimple w:instr='TOC \h \z \c "Figure"'>Зургийн жагсаалтыг шинэчлэхийн тулд Word-д <b>Update Field</b> дарна уу.</w:fldSimple></p>
+
+<h2>ХҮСНЭГТИЙН ЖАГСААЛТ</h2>
+<p><b>Хүснэгт 1.</b> Системийн гол Mongoose класс, атрибут ба холбоо</p>
+<p><b>Хүснэгт 2.</b> Технологийн орчин ба платформ</p>
+<p><w:fldSimple w:instr='TOC \h \z \c "Table"'>Хүснэгтийн жагсаалтыг шинэчлэхийн тулд Word-д <b>Update Field</b> дарна уу.</w:fldSimple></p>
+
+<h2>1. Системийн ерөнхий танилцуулга</h2>
+<p><b>Nomad Library</b> нь номын каталог, боть, худалдан авалт, уншлагын явц, тэмдэглэл, шүүмж болон административ удирдлагыг нэгтгэсэн вэб систем юм.</p>
+<p><b>Хүснэгт 2. Технологийн орчин ба платформ</b></p>
+<table>
+<tr><th>Бүрэлдэхүүн</th><th>Технологи / платформ</th></tr>
+<tr><td>Frontend</td><td>React, Vite — Vercel</td></tr>
+<tr><td>Backend</td><td>Node.js, Express — Render</td></tr>
+<tr><td>Өгөгдлийн сан</td><td>MongoDB Atlas</td></tr>
+<tr><td>Файл хадгалах</td><td>Cloudflare R2</td></tr>
+<tr><td>Эх код, хувилбар</td><td>GitHub</td></tr>
+<tr><td>CDN / домайн хамгаалалт</td><td>Cloudflare</td></tr>
+</table>
+
+<h2>2. Use case диаграмм</h2>
+<p><b>Зураг 1. Системийн use case диаграмм</b></p>
+<pre>
+[Зочин] ---&gt; Номын сан харах
+[Зочин] ---&gt; Ном хайх
+[Зочин] ---&gt; Номын дэлгэрэнгүй харах
+[Зочин] ---&gt; Бүртгүүлэх / нэвтрэх
+
+[Хэрэглэгч] ---&gt; Ном хадгалах
+[Хэрэглэгч] ---&gt; Сагсанд нэмэх
+[Хэрэглэгч] ---&gt; Боть худалдан авах
+[Хэрэглэгч] ---&gt; Бэлэглэх / купон хэрэглэх
+[Хэрэглэгч] ---&gt; Ном унших
+[Хэрэглэгч] ---&gt; Уншлагын явц хадгалах
+[Хэрэглэгч] ---&gt; Тэмдэглэл үлдээх
+[Хэрэглэгч] ---&gt; Шүүмж бичих / helpful vote өгөх
+[Хэрэглэгч] ---&gt; Мэдэгдэл харах
+
+[Админ] ---&gt; Ном, боть удирдах
+[Админ] ---&gt; Хэрэглэгч удирдах
+[Админ] ---&gt; Төлбөрийн түүх харах
+[Админ] ---&gt; Купон удирдах
+[Админ] ---&gt; Шүүмж, тайлан удирдах
+</pre>
+
+<h2>3. Class диаграмм</h2>
+<p><b>Хүснэгт 1. Системийн гол Mongoose класс, атрибут ба холбоо</b></p>
+<table>
+<tr><th>Класс</th><th>Гол атрибут</th><th>Урвуу холбоо</th></tr>
+<tr><td>User</td><td>_id, name, email, password, googleId, role, status</td><td>Purchase, Progress, Annotation, Review, SavedBook, Notification</td></tr>
+<tr><td>Book</td><td>_id, title, author, category, bookType, price, isPublished</td><td>Volume олон, Purchase, Review, SavedBook</td></tr>
+<tr><td>Volume</td><td>_id, book, volumeNumber, title, pdfUrl, price, previewPages</td><td>Book нэг, Purchase, Progress олон</td></tr>
+<tr><td>Purchase</td><td>user, book, volume, amount, paymentStatus, paymentMethod, couponCode, isGift</td><td>User 1, Book 1, Volume 1</td></tr>
+<tr><td>ReadingProgress</td><td>user, book, volume, currentPage, totalPages, isCompleted</td><td>User 1, Volume 1</td></tr>
+<tr><td>Annotation</td><td>user, volume, page, text, selectedText, color</td><td>User 1, Volume 1</td></tr>
+<tr><td>Review</td><td>user, book, rating, comment, isVisible</td><td>User 1, Book 1</td></tr>
+<tr><td>SavedBook</td><td>user, book</td><td>User 1, Book 1</td></tr>
+<tr><td>Notification</td><td>user, title, message, type, isRead</td><td>User 1</td></tr>
+<tr><td>Coupon</td><td>code, discountPercent, discountAmount, expiresAt, isActive</td><td>Purchase-т кодоор ашиглагдана</td></tr>
+</table>
+
+<h2>4. Объектын диаграмм</h2>
+<p><b>Зураг 2. Худалдан авалтын бүдүүвч объектын байдал</b></p>
+<pre>
+user1: User
+_id = "u1001"
+name = "Бат"
+role = "user"
+
+book1: Book
+_id = "b2001"
+title = "Номын нэр"
+bookType = "series"
+
+volume1: Volume
+_id = "v3001"
+volumeNumber = 1
+price = 15000
+
+purchase1: Purchase
+_id = "p4001"
+amount = 13500
+paymentStatus = "paid"
+couponCode = "BOOK10"
+
+progress1: ReadingProgress
+currentPage = 42
+totalPages = 120
+isCompleted = false
+
+Харилцаа:
+user1 --> purchase1
+book1 --> volume1
+volume1 --> purchase1
+user1 --> progress1
+volume1 --> progress1
+</pre>
+
+<h2>5. Sequence диаграмм: Нэвтрэх</h2>
+<p><b>Зураг 3. Нэвтрэлтийн sequence диаграмм</b></p>
+<pre>
+Хэрэглэгч → Frontend: И-мэйл, нууц үг илгээх
+Frontend → Auth API: POST /api/auth/login
+Auth API → MongoDB Atlas: И-мэйлээр хэрэглэгч хайх
+MongoDB Atlas → Auth API: Хэрэглэгчийн мэдээлэл
+Auth API → Auth API: Нууц үг, статус, role шалгах
+Auth API → Frontend: Амжилттай бол JWT token; амжилтгүй бол 401
+Frontend → Хэрэглэгч: Нүүр рүү шилжих буюу алдаа харуулах
+</pre>
+
+<h2>6. Sequence диаграмм: Боть худалдан авах</h2>
+<p><b>Зураг 4. Боть худалдан авах sequence диаграмм</b></p>
+<pre>
+Хэрэглэгч → Frontend: Худалдан авах
+Frontend → Purchase API: POST /api/purchases/volume/:volumeId
+Purchase API → MongoDB Atlas: Боть, үнэ, купон шалгах
+Purchase API → Төлбөрийн систем: Төлбөр үүсгэх
+Төлбөрийн систем → Purchase API: Төлбөрийн төлөв
+Purchase API → MongoDB Atlas: Purchase бичлэг үүсгэх
+Purchase API → MongoDB Atlas: Мэдэгдэл үүсгэх
+Purchase API → Frontend: Амжилттай хариу
+Frontend → Хэрэглэгч: Номын сан дахин шинэчлэх
+</pre>
+
+<h2>7. Sequence диаграмм: Ном унших</h2>
+<p><b>Зураг 5. Ном унших sequence диаграмм</b></p>
+<pre>
+[Хэрэглэгч] → Frontend: Номын боть сонгох
+Frontend → Reading API: Volume эрх асуух
+Reading API → MongoDB Atlas: Purchase, price, preview шалгах
+
+Зөвшөөрсөн бол:
+Reading API → Frontend: PDF file token
+Frontend → Reading API: GET /api/reading/file/:volumeId
+Reading API → Cloudflare R2: PDF объект авах
+Cloudflare R2 → Reading API: PDF stream
+Reading API → Frontend: PDF
+Frontend → Хэрэглэгч: PDF уншигч
+Хэрэглэгч → Frontend: Хуудас солих
+Frontend → Reading API: POST /api/reading/progress
+Reading API → MongoDB Atlas: ReadingProgress хадгалах
+
+Зөвшөөрөөгүй бол:
+Frontend → Хэрэглэгч: Preview хуудсыг харуулах
+</pre>
+
+<h2>8. Activity диаграмм: Худалдан авалт ба унших</h2>
+<p><b>Зураг 6. Худалдан авалт ба ном унших activity диаграмм</b></p>
+<pre>
+Эхлэх
+  ↓
+Номын дэлгэрэнгүй хуудас нээх
+  ↓
+&lt;Нэвтэрсэн үү?&gt;
+  ├─ Үгүй → Нэвтрэх → Амжилттай эсэхийг шалгах
+  └─ Тийм
+       ↓
+Боть сонгох
+  ↓
+&lt;Үнэтэй үү?&gt;
+  ├─ Үгүй → Үнэгүй эрх олгох
+  └─ Тийм → &lt;Аль хэдийн авсан уу?&gt;
+              ├─ Тийм → Унших эрх олгох
+              └─ Үгүй → Купон/хөнгөлөлт → Төлбөр → Амжилттай эсэх
+                                                   ├─ Үгүй → Алдаа
+                                                   └─ Тийм → Purchase хадгалах → Унших эрх
+  ↓
+PDF файл авах
+  ↓
+&lt;R2 файл олдсон уу?&gt;
+  ├─ Үгүй → Алдаа харуулах
+  └─ Тийм → PDF уншигч нээх → Хуудас солих/тэмдэглэл → Progress хадгалах
+  ↓
+Дуусгах
+</pre>
+
+<h2>9. Deployment архитектур</h2>
+<p><b>Зураг 7. Системийн deployment архитектур</b></p>
+<pre>
+Хэрэглэгч
+   ↓
+Vercel [React/Vite frontend]
+   ↓ HTTPS API request
+Render [Node.js/Express backend]
+   ├─→ MongoDB Atlas [моделийн өгөгдөл]
+   └─→ Cloudflare R2 [PDF, зураг]
+
+GitHub
+   ├─→ Vercel deploy
+   └─→ Render deploy
+</pre>
+
+<h2>10. ТОВЧИЛСОН ҮГИЙН ЖАГСААЛТ</h2>
+<table>
+<tr><th>Товчилсон үг</th><th>Тайлбар</th></tr>
+<tr><td>API</td><td>Application Programming Interface — систем хоорондын интерфейс</td></tr>
+<tr><td>JWT</td><td>JSON Web Token — хэрэглэгчийн танилтын токен</td></tr>
+<tr><td>PDF</td><td>Portable Document Format — зөөврийн баримт бичгийн формат</td></tr>
+<tr><td>R2</td><td>Cloudflare R2 объект хадгалах үйлчилгээ</td></tr>
+<tr><td>CDN</td><td>Content Delivery Network — агуулга түгээх сүлжээ</td></tr>
+<tr><td>CI/CD</td><td>Continuous Integration/Continuous Deployment — тасралтгүй интеграц/хүргэлт</td></tr>
+<tr><td>CRUD</td><td>Create, Read, Update, Delete — өгөгдөлд хийх үндсэн үйлдэл</td></tr>
+<tr><td>OAuth</td><td>Нэвтрэх болон зөвшөөрөл олгох стандарт протокол</td></tr>
+<tr><td>OTP</td><td>One-Time Password — нэг удаагийн нууц үг</td></tr>
+<tr><td>ObjectId</td><td>MongoDB өгөгдлийн бичлэгийн уникал таних код</td></tr>
+<tr><td>REST</td><td>Representational State Transfer — REST API архитектурын хэв маяг</td></tr>
+</table>
+
+<h2>11. ГАДААД ҮГИЙН ТАЙЛБАР</h2>
+<table>
+<tr><th>Гадаад үг</th><th>Монгол тайлбар</th></tr>
+<tr><td>Actor</td><td>Системтэй харилцдаг хэрэглэгч эсвэл гадны байгууллага</td></tr>
+<tr><td>Use case</td><td>Системийн хэрэглэгчийн үйл ажиллагааны үе</td></tr>
+<tr><td>Frontend</td><td>Хэрэглэгчийн browser-д ажиллах интерфейс</td></tr>
+<tr><td>Backend</td><td>Сервер талд ажиллах бизнес логик ба өгөгдлийн үйлдэл</td></tr>
+<tr><td>Endpoint</td><td>API-ийн тодорхой хаяг/функц</td></tr>
+<tr><td>Object storage</td><td>Файлыг объект хэлбэрээр хадгалдаг үүлэн санах ой</td></tr>
+<tr><td>Stream</td><td>Файлыг бөөнөөр дамжуулах арга</td></tr>
+<tr><td>Deployment</td><td>Системийг ажиллах орчинд байршуулж идэвхжүүлэх үйл явц</td></tr>
+<tr><td>Repository</td><td>Эх кодуудыг хадгалдаг хувилбарын сан</td></tr>
+<tr><td>Preview</td><td>Бүтэн эрх олгосноос өмнө харах хязгаарлагдсан агуулга</td></tr>
+</table>
+
+<h2>12. ЕРӨНХИЙ ДҮГНЭЛТ</h2>
+<p>Энэхүү дипломын ажлын хүрээнд цахим номын худалдаа, бүртгэл, нэвтрэлт, төлбөр тооцоо, номын унших эрх, агуулгын удирдлага зэрэг үндсэн үйл ажиллагааг хамарсан MERN суурьтай вэб системийг бүтээн хөгжүүлсэн. Frontend хэсэг React болон Vite технологиор, backend хэсэг Node.js болон Express framework-аар, өгөгдлийн сангийн хувьд MongoDB Atlas-ыг ашиглан баригдсан. Системийг орчин үеийн үүлэн платформуудын хоорондын холбогч архитектураар зохион байгуулж, GitHub ашиглан эх кодыг удирдаж, Vercel дээр frontend, Render дээр backend-г байршуулсан. Агуулгын зураг болон PDF файл зэрэг статик болон том хэмжээтэй обьектуудыг Cloudflare R2 объектын хадгалалтын үйлчилгээгээр удирдана.</p>
+<p>Системд имэйл, нууц үгээр бүртгүүлэх, нэвтрэх; бүртгэлд ашиглагдах нэг удаагийн баталгаажуулах код илгээх; нууц үг сэргээх; Google Identity Services ашиглан Gmail-ээр нэвтрэх, бүртгүүлэх боломжийг боловсруулсан. Нууц үг bcrypt алгоритмаар hash хийгдэж, нэвтрэлтийн дараа JWT-аар нэвтрэх эрхийг хамгаална. Админ болон энгийн хэрэглэгчийн эрхийг хувааж, ProtectedRoute болон сервер талын middleware-аар хандах эрхийг шалгана. Иймэрхүү арга нь хэрэглэгчийн мэдээлэл, админ үйлдэл болон худалдан авалтын өгөгдлийг зөвшөөрөлгүй хандалтаас хамгаалах үндэс болно.</p>
+<p>Nomad Library систем нь номын каталог, ангилал, нэр/зохиогчийн хайлт, номын дэлгэрэнгүй хуудас, боть үзүүлэлт, сагс, купон хөнгөлөлт, бэлэглэх, хадгалах, шүүмж бичих, уншлагын явц хадгалах, тэмдэглэл үлдээх, мэдэгдэл авах зэрэг боломжуудыг агуулна. Номын агуулгыг мөнгөөр худалдаж авах нөхцөлд preview хэсгийг үзэх боломжтой хийгдсэн. Номын файлд шууд нийтийн URL ашиглахгүйгээр, зөвшөөрөгдсөн хэрэглэгчийн file token ба backend stream ашиглан хандах зохион байгуулалт нэвтрэлтийн баталгааг сайжруулсан.</p>
+<p>Төлбөрийн нөхцөлийг WIRE API холболтоор хэрэгжүүлсэн. Хэрэглэгч бүтээгдэхүүнээ сонгож, купон хэрэгжүүлэх боломжтой бөгөөд checkout хуудаснаас QPay QR үүсгэнэ. Гар утсан банкны аппликэйшнээр QR кодыг уншуулж төлбөр хийж, backend нь Wire PaymentIntent төлөвийг 3 секундын интервалаар шалгадаг. Төлбөр амжилттай бол user/volume pairing бүртгэгдэж, худалдан авалт давтагдахаас сэргийлдэг. Төлбөр буцаагдах, төлөвийг “pending”, “failed”, “paid”, “refunded” төлвүүдээр админ системийн төлбөрийн түүхэд удирдах боломжтой.</p>
+<p>Системийн шаардлагыг хэрэгжүүлэхдээ RESTful API аргыг баримтлан, model/controller/route/middleware тусдаа давхаргад хуваан зохион байгуулсан нь кодыг ойлгомжтой, өргөтгөх боломжтой болгосон. MongoDB-ийн Mongoose ODM нь schema, relationship, validation болон өгөгдлийн төрөлжүүлэлтэд тусалж, React-ийн component structure нь UI, authentication context, notification context, cart, theme болон saved book state-г удирдана.</p>
+<p>Ажлын хүрээнд GitHub дээр эх кодыг удирдаж, Render, Vercel, WIRE, MongoDB, Cloudflare платформуудыг холбож бүрдүүлсэн нь системийг production орчинд ажиллуулах практик туршлага өгсөн. Мөн Google OAuth, Gmail, OTP, JWT, bcrypt зэрэг аюулгүй байдлын стандартыг хэрэглэж, нууц түлхүүрийг environment variable-д хадгалж, code repository-д нууц мэдээлэл оруулахгүй байлгахыг оролдсон.</p>
+<p>Ирээдүйд системийн боломжуудыг өргөжүүлэх боломжтой. Үүнд олон улсад хэрэглэгддэг PayPal, Stripe зэрэг төлбөрийн систем, нэмэлт бүртгэлийн тогтолцоо, олон хэлний интерфейс, unit/integration test, analytics, автомат backup, реальном цагийн мэдэгдэл, PWA/mobile app болон offline уншлагын дэмжлэг орж болно.</p>
+<p>Ерөнхий дүгнэлтэд Nomad Library нь MERN веб технологи, үүлэн платформ, нууцлал хамгаалах, төлбөрийн API, баталгаажуулалт, object storage зэрэг олон чиглэлийн ойлголтыг практик технологиор нэгтгэсэн цахим номын худалдааны платформ болохыг харуулж байна. Системийг хөгжүүлэх явцад хэрэглэгчийн хэрэгцээ, серверийн найдвартай ажиллагаа, өгөгдлийн аюулгүй байдал, платформын хэрэглэх аргачлалын хоорондын тэнцвэрийг авч үзсэн.</p>
+
+<h2>13. АШИГЛАСАН ЭХ СУРВАЛЖ</h2>
+<p><w:fldSimple w:instr='BIBLIOGRAPHY'>Word-ийн <b>Update Field</b> дарж автомат bibliography-г шинэчилнэ үү.</w:fldSimple></p>
+<ol>
+<li>Cloudflare. <i>Cloudflare R2 Documentation.</i> https://developers.cloudflare.com/r2/. 2026 оны 12-р сарын 14-нд хандсан.</li>
+<li>MongoDB. <i>MongoDB Atlas Documentation.</i> https://www.mongodb.com/docs/atlas/. 2026 оны 12-р сарын 14-нд хандсан.</li>
+<li>Render. <i>Render Documentation.</i> https://render.com/docs. 2026 оны 12-р сарын 14-нд хандсан.</li>
+<li>Vercel. <i>Vercel Documentation.</i> https://vercel.com/docs. 2026 оны 12-р сарын 14-нд хандсан.</li>
+<li>GitHub. <i>GitHub Docs.</i> https://docs.github.com/. 2026 оны 12-р сарын 14-нд хандсан.</li>
+<li>Meta Open Source. <i>React Documentation.</i> https://react.dev/. 2026 оны 12-р сарын 14-нд хандсан.</li>
+<li>OpenJS Foundation. <i>Express.js Documentation.</i> https://expressjs.com/. 2026 оны 12-р сарын 14-нд хандсан.</li>
+<li>Mongoose. <i>Mongoose ODM Documentation.</i> https://mongoosejs.com/docs/. 2026 оны 12-р сарын 14-нд хандсан.</li>
+<li>Jones, M., Bradley, J., Sakimura, N. <i>JSON Web Token (JWT).</i> RFC 7519. https://datatracker.ietf.org/doc/html/rfc7519. 2015.</li>
+<li>WIRE. <i>WIRE Payment Platform.</i> https://wire.mn/. 2026 оны 12-р сарын 14-нд хандсан.</li>
+<li>WIRE. <i>WIRE Invoices Project.</i> https://app.wire.mn/project/invoices. 2026 оны 12-р сарын 14-нд хандсан.</li>
+<li>WIRE. <i>WIRE API Documentation.</i> https://docs.wire.mn/docs. 2026 оны 12-р сарын 14-нд хандсан.</li>
+<li>Dashzeveg, T. <i>Nomad Library GitHub Repository.</i> https://github.com/tsdashzeveg1212-max/nomadlibrary. 2026 оны 12-р сарын 14-нд хандсан.</li>
+</ol>
+
+<div class="note"><b>Анхааруулга:</b> Mermaid эх сурвалж болон илүү цэвэр график хувилбарын Markdown файлыг мөн давхар бэлтгэгдсэн. Үндсэн мэдээлэл нь backend route/model болон frontend route-ийн бодит бүтцээс гарсан.</div>
+</body>
+</html>

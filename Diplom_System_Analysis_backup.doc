@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">
+<head>
+<meta charset="utf-utf-8">
+<meta name="ProgId" content="Word.Document">
+<title>Системийн шинжилгээ - Nomad Library</title>
+<style>
+body { font-family: 'Times New Roman', serif; font-size: 12pt; line-height: 1.35; }
+h1 { font-size: 22pt; text-align: center; }
+h2 { font-size: 16pt; margin-top: 18pt; }
+h3 { font-size: 14pt; }
+pre { border: 1px solid #999; background: #f4f4f4; padding: 10pt; white-space: pre-wrap; font-family: Consolas, monospace; font-size: 9pt; }
+table { border-collapse: collapse; width: 100%; }
+th, td { border: 1px solid #777; padding: 6pt; vertical-align: top; }
+.note { background: #eef5ff; border-left: 4px solid #4472c4; padding: 8pt; }
+</style>
+</head>
+<body>
+<h1>СИСТЕМИЙН ШИНЖИЛГЭЭ</h1>
+<h2 style="text-align:center">Nomad Library цахим номын сангийн систем</h2>
+
+<h2>1. Системийн ерөнхий танилцуулга</h2>
+<p><b>Nomad Library</b> нь номын каталог, боть, худалдан авалт, уншлагын явц, тэмдэглэл, шүүмж болон административ удирдлагыг нэгтгэсэн вэб систем юм.</p>
+<table>
+<tr><th>Бүрэлдэхүүн</th><th>Технологи / платформ</th></tr>
+<tr><td>Frontend</td><td>React, Vite — Vercel</td></tr>
+<tr><td>Backend</td><td>Node.js, Express — Render</td></tr>
+<tr><td>Өгөгдлийн сантайгаа</td><td>MongoDB Atlas</td></tr>
+<tr><td>Файл хадгалах</td><td>Cloudflare R2</td></tr>
+<tr><td>Эх код, хувилбар</td><td>GitHub</td></tr>
+<tr><td>CDN / домайн хамгаалалт</td><td>Cloudflare</td></tr>
+</table>
+
+<h2>2. Use case диаграмм</h2>
+<pre>
+[Зочин] ---&gt; Номын сан харах
+[Зочин] ---&gt; Ном хайх
+[Зочин] ---&gt; Номын дэлгэрэнгүй харах
+[Зочин] ---&gt; Бүртгүүлэх / нэвтрэх
+
+[Хэрэглэгч] ---&gt; Ном хадгалах
+[Хэрэглэгч] ---&gt; Сагсанд нэмэх
+[Хэрэглэгч] ---&gt; Боть худалдан авах
+[Хэрэглэгч] ---&gt; Бэлэглэх / купон хэрэглэх
+[Хэрэглэгч] ---&gt; Ном унших
+[Хэрэглэгч] ---&gt; Уншлагын явц хадгалах
+[Хэрэглэгч] ---&gt; Тэмдэглэл үлдээх
+[Хэрэглэгч] ---&gt; Шүүмж бичих / helpful vote өгөх
+[Хэрэглэгч] ---&gt; Мэдэгдэл харах
+
+[Админ] ---&gt; Ном, боть удирдах
+[Админ] ---&gt; Хэрэглэгч удирдах
+[Админ] ---&gt; Төлбөрийн түүх харах
+[Админ] ---&gt; Купон удирдах
+[Админ] ---&gt; Шүүмж, тайлан удирдах
+</pre>
+
+<h2>3. Class диаграмм</h2>
+<table>
+<tr><th>Класс</th><th>Гол атрибут</th><th>Урвуу холбоо</th></tr>
+<tr><td>User</td><td>_id, name, email, password, googleId, role, status</td><td>Purchase, Progress, Annotation, Review, SavedBook, Notification</td></tr>
+<tr><td>Book</td><td>_id, title, author, category, bookType, price, isPublished</td><td>Volume олон, Purchase, Review, SavedBook</td></tr>
+<tr><td>Volume</td><td>_id, book, volumeNumber, title, pdfUrl, price, previewPages</td><td>Book нэг, Purchase, Progress олон</td></tr>
+<tr><td>Purchase</td><td>user, book, volume, amount, paymentStatus, paymentMethod, couponCode, isGift</td><td>User 1, Book 1, Volume 1</td></tr>
+<tr><td>ReadingProgress</td><td>user, book, volume, currentPage, totalPages, isCompleted</td><td>User 1, Volume 1</td></tr>
+<tr><td>Annotation</td><td>user, volume, page, text, selectedText, color</td><td>User 1, Volume 1</td></tr>
+<tr><td>Review</td><td>user, book, rating, comment, isVisible</td><td>User 1, Book 1</td></tr>
+<tr><td>SavedBook</td><td>user, book</td><td>User 1, Book 1</td></tr>
+<tr><td>Notification</td><td>user, title, message, type, isRead</td><td>User 1</td></tr>
+<tr><td>Coupon</td><td>code, discountPercent, discountAmount, expiresAt, isActive</td><td>Purchase-т кодоор ашиглагдана</td></tr>
+</table>
+
+<h2>4. Объектын диаграмм</h2>
+<pre>
+user1: User
+_id = "u1001"
+name = "Бат"
+role = "user"
+
+book1: Book
+_id = "b2001"
+title = "Номын нэр"
+bookType = "series"
+
+volume1: Volume
+_id = "v3001"
+volumeNumber = 1
+price = 15000
+
+purchase1: Purchase
+_id = "p4001"
+amount = 13500
+paymentStatus = "paid"
+couponCode = "BOOK10"
+
+progress1: ReadingProgress
+currentPage = 42
+totalPages = 120
+isCompleted = false
+
+Харилцаа:
+user1 --> purchase1
+book1 --> volume1
+volume1 --> purchase1
+user1 --> progress1
+volume1 --> progress1
+</pre>
+
+<h2>5. Sequence диаграмм: Нэвтрэх</h2>
+<pre>
+Хэрэглэгч → Frontend: И-мэйл, нууц үг илгээх
+Frontend → Auth API: POST /api/auth/login
+Auth API → MongoDB Atlas: И-мэйлээр хэрэглэгч хайх
+MongoDB Atlas → Auth API: Хэрэглэгчийн мэдээлэл
+Auth API → Auth API: Нууц үг, статус, role шалгах
+Auth API → Frontend: Амжилттай бол JWT token; амжилтгүй бол 401
+Frontend → Хэрэглэгч: Нүүр рүү шилжих буюу алдаа харуулах
+</pre>
+
+<h2>6. Sequence диаграмм: Боть худалдан авах</h2>
+<pre>
+Хэрэглэгч → Frontend: Худалдан авах
+Frontend → Purchase API: POST /api/purchases/volume/:volumeId
+Purchase API → MongoDB Atlas: Боть, үнэ, купон шалгах
+Purchase API → Төлбөрийн систем: Төлбөр үүсгэх
+Төлбөрийн систем → Purchase API: Төлбөрийн төлөв
+Purchase API → MongoDB Atlas: Purchase бичлэг үүсгэх
+Purchase API → MongoDB Atlas: Мэдэгдэл үүсгэх
+Purchase API → Frontend: Амжилттай хариу
+Frontend → Хэрэглэгч: Номын сан дахин шинэчлэх
+</pre>
+
+<h2>7. Sequence диаграмм: Ном унших</h2>
+<pre>
+Хэрэглэгч → Frontend: Номон боть сонгох
+Frontend → Reading API: Volume эрх асуух
+Reading API → MongoDB Atlas: Purchase, price, preview шалгах
+
+Зөвшөөрсөн бол:
+Reading API → Frontend: PDF file token
+Frontend → Reading API: GET /api/reading/file/:volumeId
+Reading API → Cloudflare R2: PDF обьект авах
+Cloudflare R2 → Reading API: PDF stream
+Reading API → Frontend: PDF
+Frontend → Хэрэглэгч: PDF уншигч
+Хэрэглэгч → Frontend: Хуудас солих
+Frontend → Reading API: POST /api/reading/progress
+Reading API → MongoDB Atlas: ReadingProgress хадгалах
+
+Зөвшөөрөөгүй бол:
+Frontend → Хэрэглэгч: Preview хуудсыг харуулах
+</pre>
+
+<h2>8. Activity диаграмм: Худалдан авалт ба унших</h2>
+<pre>
+Эхлэх
+  ↓
+Номын дэлгэрэнгүй хуудас нээх
+  ↓
+&lt;Нэвтэрсэн үү?&gt;
+  ├─ Үгүй → Нэвтрэх → Амжилттай эсэхийг шалгах
+  └─ Тийм
+       ↓
+Боть сонгох
+  ↓
+&lt;Үнэтэй үү?&gt;
+  ├─ Үгүй → Үнэгүй эрх олгох
+  └─ Тийм → &lt;Аль хэдийн авсан уу?&gt;
+              ├─ Тийм → Унших эрх олгох
+              └─ Үгүй → Купон/хөнгөлөлт → Төлбөр → Амжилттай эсэх
+                                                   ├─ Үгүй → Алдаа
+                                                   └─ Тийм → Purchase хадгалах → Унших эрх
+  ↓
+PDF файл авах
+  ↓
+&lt;R2 файл олдсон уу?&gt;
+  ├─ Үгүй → Алдаа харуулах
+  └─ Тийм → PDF уншигч нээх → Хуудас солих/тэмдэглэл → Progress хадгалах
+  ↓
+Дуусгах
+</pre>
+
+<h2>9. Deployment архитектур</h2>
+<pre>
+Хэрэглэгч
+   ↓
+Vercel [React/Vite frontend]
+   ↓ HTTPS API request
+Render [Node.js/Express backend]
+   ├─→ MongoDB Atlas [моделийн өгөгдөл]
+   └─→ Cloudflare R2 [PDF, зураг]
+
+GitHub
+   ├─→ Vercel deploy
+   └─→ Render deploy
+</pre>
+
+<div class="note"><b>Note:</b> Mermaid эх сурвалж болон илүү цэвэр график хувилбарын Markdown файлыг мөн давхар бэлтгэгдсэн. Үндсэн мэдээлэл нь backend route/model болон frontend route-ийн бодит бүтцээс гарсан.</div>
+</body>
+</html>
